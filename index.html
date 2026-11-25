@@ -218,6 +218,13 @@ tr:hover td{background:rgba(212,175,55,.05)}
   background:rgba(212,175,55,.16);color:var(--gold2);border:1px solid rgba(212,175,55,.35)
 }
 .adv-hint .adv-val{color:var(--gold2);font-weight:700;font-size:1.06em}
+/* 错词表 / 明细表里的拔高释义：与基础释义同一格，第二行显示 */
+.adv-line{display:inline-block;margin-top:3px;font-size:11.5px;color:var(--text2);line-height:1.5}
+.adv-line .adv-tag{
+  display:inline-block;font-size:10px;padding:0 6px;border-radius:5px;margin-right:5px;
+  background:rgba(212,175,55,.16);color:var(--gold2);border:1px solid rgba(212,175,55,.35)
+}
+.adv-line .adv-val{color:var(--gold2);font-weight:700}
 
 /* ---- 词库页：内置词库选书 + 范围 ---- */
 .book-btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:4px 0 6px}
@@ -617,7 +624,8 @@ footer code{color:var(--gold2)}
         或用自己粘贴导入的自建词库点「使用」。载入后回到本页设置答题规则、点「开始测试」才开考；本页只显示<b>当前测试词库</b>，可设置抽词数与答题规则。<br>
         <b>抽取规则</b>：每次开始测试都会<b>重新随机打乱单词顺序</b>（勾选「全部」时同样打乱后测试，不会按词库原顺序出题）。<br>
         <b>释义提示</b>：内置词汇书答题时会同时显示 <b>基础释义</b> 与 <b>拔高释义</b>（拔高释义只在部分词条存在），
-        两档释义都只作提示，<b>不参与批改</b>。<br>
+        两档释义都只作提示，<b>不参与批改</b>；交卷后的 <b>答题明细</b> 与 <b>错词本</b> 也会把两档释义一并列出，
+        导出的 CSV 中含「拔高释义」列。<br>
         <b>测试规则</b>（与助教人工流程一致）：每词随机展示 <b>一个词性 + 中文释义</b>（或选择全部显示），并给出
         <b>不超过单词字母数一半</b> 的字母提示；学生在提示的空格上<b>直接补全单词</b>，如为随机显示模式还需写出
         <b>其余的词性和对应中文释义</b>。每答完一题立即显示对错与正确答案，全程不可返回上一题。全部完成后自动批改、记录错词。<br>
@@ -5978,7 +5986,8 @@ function renderResult(){
 }
 function buildGradingFromRecord(rec){
   return {rec, items: rec.items.map(it=>({
-    q:{entry:{word:it.word, senses:(it.entrySenses && it.entrySenses.length) ? it.entrySenses : [it.asked, ...it.senses.map(s=>({pos:s.pos,meaning:s.meaning}))]}, asked:it.asked, hint:it.hint, answer:it.answer},
+    q:{entry:{word:it.word, adv: advOf(it.word, it.entryAdv),
+              senses:(it.entrySenses && it.entrySenses.length) ? it.entrySenses : [it.asked, ...it.senses.map(s=>({pos:s.pos,meaning:s.meaning}))]}, asked:it.asked, hint:it.hint, answer:it.answer},
     g:{spellingOk:it.spellingOk, senseResults:it.senses.map(s=>({sense:{pos:s.pos,meaning:s.meaning}, ok:s.ok})),
        extResults:(it.exts||[]).map(e=>({label:e.label, word:e.word, ok:e.ok})),
        correct: it.spellingOk && it.senses.every(s=>s.ok) && (it.exts||[]).every(e=>e.ok)},
@@ -6040,9 +6049,10 @@ function renderLastResult(){
       : '<span class="muted">—</span>';
     const spellTxt = `${esc((q.answer&&q.answer.spelling)||'—')} → <span class="${it.g.spellingOk?'ok':'bad'}">${it.g.spellingOk?'✓':'✗'}</span>`;
     const ansSenses = q.entry.senses.map(s=>`${esc(s.pos||'')} ${esc(s.meaning||'')}`).join('<br>');
+    const ansAdv = advOf(q.entry.word, q.entry.adv);
     const result = it.isWrong ? '<span class="badge bad">错词</span>' : '<span class="badge ok">对</span>';
     html += `<tr><td>${i+1}</td><td><b>${esc(q.entry.word)}</b></td><td class="muted" style="font-family:Georgia,serif;letter-spacing:2px">${esc(q.hint)}</td>
-      <td>${spellTxt}</td><td>${senseTxt}</td><td>${extTxt}</td><td>${result}</td><td class="muted">${ansSenses}</td></tr>`;
+      <td>${spellTxt}</td><td>${senseTxt}</td><td>${extTxt}</td><td>${result}</td><td class="muted">${ansSenses}${ansAdv?`<br><span class="adv-line"><span class="adv-tag">拔高</span><span class="adv-val">${esc(ansAdv)}</span></span>`:''}</td></tr>`;
   });
   html += '</table></div></details>';
   html += `<div class="form-row" style="margin-top:14px" id="resultActions">
@@ -6102,10 +6112,10 @@ function renderWrongBook(){
           <button class="btn danger sm" onclick="event.stopPropagation();delOneRecord(${run.idx})">删除本次记录</button>
         </span>
       </summary>
-      <table class="wrong-table"><tr><th>单词</th><th>词性释义（完整）</th><th>拼写</th><th>错误详情</th></tr>`;
+      <table class="wrong-table"><tr><th>单词</th><th>词性释义（基础 + 拔高）</th><th>拼写</th><th>错误详情</th></tr>`;
     run.wrong.forEach(w=>{
       const detail = buildErrorDetail(w);
-      html += `<tr><td><b>${esc(w.word)}</b></td><td class="muted">${esc(sensesText(w,'；'))}</td>
+      html += `<tr><td><b>${esc(w.word)}</b></td><td>${sensesCellHTML(w,'；')}</td>
         <td class="muted">${esc((w.answer&&w.answer.spelling)||'—')}</td>
         <td class="bad">${esc(detail||'—')}</td></tr>`;
     });
@@ -6161,7 +6171,9 @@ function collectWrongEntries(recIdx){
       if (!k || seen.has(k)) return;
       const senses = fullSenses(it).map(s=>({pos:s.pos||'', meaning:s.meaning||''})).filter(s=>s.meaning || s.pos);
       const entry = {word: it.word, senses: senses.length ? senses : [{pos:'', meaning:''}]};
-      if (it.entryAdv) entry.adv = it.entryAdv;   // 保留拔高释义，二次测试时仍能显示提示
+      // 保留拔高释义（旧记录没存时从内置词汇书反查），二次测试时仍能显示提示
+      const adv = advOf(it.word, it.entryAdv);
+      if (adv) entry.adv = adv;
       out.push(entry);
       seen.add(k);
     });
@@ -6277,7 +6289,7 @@ function exportCSV(items, lb, tm){
     const end = Date.now(), start = (session && session.startTime) || end;
     tm = { start, end, dur: Math.round((end-start)/1000) };
   }
-  const rows = [['开始时间','结束时间','总用时(秒)','词库','单词','字母数','提示','提问词性','提问释义','学生拼写','拼写正确','其余词性释义(标准)','其余词性释义(学生)','扩展词(正确)','扩展词(学生)','每题全对','是否错词']];
+  const rows = [['开始时间','结束时间','总用时(秒)','词库','单词','字母数','提示','提问词性','提问释义','拔高释义','学生拼写','拼写正确','其余词性释义(标准)','其余词性释义(学生)','扩展词(正确)','扩展词(学生)','每题全对','是否错词']];
   (items||[]).forEach((it,idx)=>{
     const q = it.q;
     const std = it.g.senseResults.length
@@ -6287,7 +6299,7 @@ function exportCSV(items, lb, tm){
     const extStd = (q.exts||[]).map(e=>e.word).join('; ');
     const extStu = ((q.answer&&q.answer.exts)||[]).join('; ');
     rows.push([fmtDT(tm.start), fmtDT(tm.end), tm.dur, lb, q.entry.word, countLetters(q.entry.word), q.hint,
-      q.asked.pos, q.asked.meaning, (q.answer&&q.answer.spelling)||'', it.g.spellingOk?'对':'错',
+      q.asked.pos, q.asked.meaning, advOf(q.entry.word, q.entry.adv) || '—', (q.answer&&q.answer.spelling)||'', it.g.spellingOk?'对':'错',
       std, stu, extStd, extStu, it.isWrong?'否':'是', it.isWrong?'错词':'正确']);
   });
   downloadCSV(`单词测试_${fmtDT(tm.start).replace(/[-: ]/g,'')}.csv`, rows);
@@ -6302,13 +6314,42 @@ function fullSenses(it){
 function sensesText(it, sep){
   return fullSenses(it).map(s=>`${s.pos||''} ${s.meaning||''}`.trim()).filter(Boolean).join(sep);
 }
+/* ---------- 拔高释义：记录里存的优先，旧记录回退到内置词汇书按单词反查 ---------- */
+const _advIndex = {};
+let _advIndexReady = false;
+function builtinAdvOf(word){
+  const k = String(word||'').trim().toLowerCase();
+  if (!k) return '';
+  if (!_advIndexReady){
+    Object.keys(BUILTIN_RAW).forEach(b=>{
+      getBookEntries(b).forEach(e=>{
+        const kk = String(e.word||'').toLowerCase();
+        if (e.adv && kk && !_advIndex[kk]) _advIndex[kk] = e.adv;
+      });
+    });
+    _advIndexReady = true;
+  }
+  return _advIndex[k] || '';
+}
+function advOf(word, adv){
+  const a = adv ? String(adv).trim() : '';
+  return a || builtinAdvOf(word);
+}
+/* 词性释义单元格：基础释义 + 拔高释义（同一格内两行，拔高带金色标签区分） */
+function sensesCellHTML(it, sep){
+  const base = sensesText(it, sep || '；');
+  const adv = advOf(it.word, it.entryAdv);
+  let h = base ? `<span class="muted">${esc(base)}</span>` : '<span class="muted">—</span>';
+  if (adv) h += `<br><span class="adv-line"><span class="adv-tag">拔高</span><span class="adv-val">${esc(adv)}</span></span>`;
+  return h;
+}
 /* 导出全部错词 CSV（按测试次数逐条列出） */
 function exportWrongCSV(){
-  const rows = [['测试序号','开始时间','结束时间','总用时(秒)','词库','单词','词性释义（完整）','错误详情']];
+  const rows = [['测试序号','开始时间','结束时间','总用时(秒)','词库','单词','词性释义（基础）','拔高释义','错误详情']];
   records.forEach((r,idx)=>{
     const t = recTimes(r);
     (r.items||[]).filter(i=>i.wrong).forEach(w=>{
-      rows.push([`第 ${idx+1} 次`, fmtDT(t.start), fmtDT(t.end), t.dur, r.libName||'', w.word, sensesText(w, '；'), buildErrorDetail(w) || '—']);
+      rows.push([`第 ${idx+1} 次`, fmtDT(t.start), fmtDT(t.end), t.dur, r.libName||'', w.word, sensesText(w, '；'), advOf(w.word, w.entryAdv) || '—', buildErrorDetail(w) || '—']);
     });
   });
   downloadCSV(`错词本_全部_${new Date().toISOString().slice(0,10)}.csv`, rows);
@@ -6317,11 +6358,11 @@ function exportWrongCSV(){
 function exportWrongCSVOnce(recIdx){
   const r = records[recIdx];
   if (!r) return;
-  const rows = [['测试序号','开始时间','结束时间','总用时(秒)','词库','单词','词性释义（完整）','错误详情']];
+  const rows = [['测试序号','开始时间','结束时间','总用时(秒)','词库','单词','词性释义（基础）','拔高释义','错误详情']];
   const t = recTimes(r);
   const stamp = fmtDT(t.start).replace(/[-: ]/g,'');
   (r.items||[]).filter(i=>i.wrong).forEach(w=>{
-    rows.push([`第 ${recIdx+1} 次`, fmtDT(t.start), fmtDT(t.end), t.dur, r.libName||'', w.word, sensesText(w, '；'), buildErrorDetail(w) || '—']);
+    rows.push([`第 ${recIdx+1} 次`, fmtDT(t.start), fmtDT(t.end), t.dur, r.libName||'', w.word, sensesText(w, '；'), advOf(w.word, w.entryAdv) || '—', buildErrorDetail(w) || '—']);
   });
   downloadCSV(`错词本_第${recIdx+1}次测试_${stamp}.csv`, rows);
 }
