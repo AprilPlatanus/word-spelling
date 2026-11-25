@@ -473,7 +473,7 @@ footer code{color:var(--gold2)}
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
         <h2 style="margin:0">📚 内置词库</h2>
         <div class="form-row" style="gap:10px">
-          <span class="muted" style="font-size:12px">3 本 · <b class="gold-text" id="builtinTotal">3940</b> 词</span>
+          <span class="muted" style="font-size:12px"><b class="gold-text" id="builtinBooks">4</b> 本 · <b class="gold-text" id="builtinTotal">4810</b> 词</span>
           <button class="btn ghost sm" id="builtinToggle">隐藏</button>
         </div>
       </div>
@@ -689,9 +689,10 @@ footer code{color:var(--gold2)}
 /* ================= 核心逻辑（无 DOM 依赖，可被 node 测试） ================= */
 const POS_ALIAS = {
   n:'名词', v:'动词', vt:'及物动词', vi:'不及物动词', adj:'形容词', adv:'副词',
-  prep:'介词', conj:'连词', pron:'代词', num:'数词', art:'冠词', int:'感叹词', aux:'助动词'
+  prep:'介词', conj:'连词', pron:'代词', num:'数词', art:'冠词', int:'感叹词', aux:'助动词',
+  det:'限定词', part:'小品词'
 };
-const POS_EN_PARTS = ['n','v','vt','vi','adj','adv','prep','conj','pron','num','art','int','aux','abbr'];
+const POS_EN_PARTS = ['n','v','vt','vi','adj','adv','prep','conj','pron','num','art','int','aux','abbr','det','part'];
 // 释义拆分符：中文逗号 / 顿号 / 分号 / 英文逗号（将多释义拆成独立单元）
 const MEANING_SPLIT = /[，、；,]/;
 
@@ -5169,6 +5170,877 @@ withhold	v. 拒绝给（东西、想法或情感等）
 scope	n. 范围
 pore	n.（细、毛、气）孔
 `,
+  "单词填空": `and	conj. 和、并且、而且
+the	art. 这、那（定冠词，表特指）
+of	prep. ……的、属于
+to	prep. 到、向、对于； part. （不定式符号，后接动词原形）
+in	prep. 在……里、在……方面
+by	prep. 由、通过、在……旁边
+their	pron. 他们的
+as	conj. 当……时；因为；如同； prep. 作为、如同、（as a result）因此、结果
+like	prep. 像、如同
+such	adj. 这样的、如此的
+which	pron. ……的那个（关系代词）；哪一个
+for	prep. 为了、对于、持续（时间）； conj. 因为（并列连词）
+it	pron. 它
+on	prep. 在……上、关于
+social	adj. 社会的、社交的
+are	v. 是（be 的复数/第二人称形式）
+that	pron. 那个；……的（关系代词）； conj. （引导从句，无实义）
+is	v. 是（be 的第三人称单数）
+often	adv. 经常、往往
+can	v.（情态动词） 能够、可以（情态动词）
+from	prep. 从、来自
+have	v. 有；（助动词，构成完成时）
+life	n. 生命、生活、一生
+natural	adj. 天然的
+patterns	n.（复数） 模式、图案
+with	prep. 和……一起、带有、用
+ancient	adj. 古老的、古代的
+conditions	n.（复数） 状况
+including	prep. 包括、包含
+not	adv. 不、没有
+one	num. 一、一个
+studying	v.（-ing 形式） 研究
+they	pron. 他们、它们
+time	n. 时间、时期、次数、倍数
+artistic	adj. 艺术的
+called	v.（过去分词） 称作、称为（be called 被称为）
+change	v. 改变、改变……的面貌； n. 改变
+changes	n.（复数） 改变
+complex	adj. 复杂的
+crucial	adj. 至关重要的
+cultural	adj. 文化的
+daily	adj. 每天的； adv. 每天、日常地
+events	n.（复数） 事件
+evidence	n. 证据
+geological	adj. 地质的
+individuals	n.（复数） 个体（的）
+influence	n. 影响
+into	prep. 进入、变成
+lead	v. 导致
+or	conj. 或者、否则
+organisms	n.（复数） 生物、有机体
+researchers	n.（复数） 研究人员
+societies	n.（复数） 社会、群体
+species	n.（复数） 物种
+strategies	n.（复数） 战略
+structures	n.（复数） 结构（structure 的复数）
+temperature	n. 温度
+understand	v. 理解
+was	v. 是（be 的过去式单数）
+about	prep. 关于、大约； adv. 大约
+activity	n. 活动
+advanced	adj. 先进的、高级的
+also	adv. 也、还、此外
+areas	n.（复数） 地区
+artists	n.（复数） 艺术家
+beliefs	n.（复数） 观念、信念
+better	adj./adv.（比较级） 更好的；更好地
+built	v.（过去分词） 建造（build 的过去分词）
+but	conj. 但是
+colonies	n.（复数） 居住在一起的群体、殖民地；聚集区
+create	v. 创造
+discipline	n. 学科、纪律；方法
+during	prep. 在……期间
+each	det.（限定词） 每一个； pron. （each other）互相、彼此
+Earth	n. 地球
+establishes	v. 建立、证实
+factors	n.（复数） 因素、倍数
+how	conj. 如何、怎样
+ideas	n.（复数） 观点、想法
+include	v. 包括
+increase	v. 增加、增长
+institutions	n.（复数） 机构
+made	v.（过去式/过去分词） 使、使变得（make 的过去式）、做出、作出（make contributions 做出贡献）、制造、制作（be made from 由……制成）
+modern	adj. 现代的
+most	pron. 大多数（人）、大部分； adv. 最、极其
+movement	n. 运动、活动
+new	adj. 新的
+observations	n.（复数） 观察
+ocean	n. 海洋
+over	prep. 在……之上、超过、遍及
+people	n.（复数） 人、民族
+powerful	adj. 强有力的、强大的
+precipitation	n. 降水、沉淀
+provide	v. 提供
+remarkable	adj. 不同寻常的
+resources	n.（复数） 资源
+rise	n. 上升、崛起； v. 上升、兴起
+serve	v. 充当、起……作用、服务、供应（饭菜）
+significant	adj. 重大的、重要的
+skills	n.（复数） 技能
+small	adj. 小的
+space	n. 空间、太空
+surfaces	n.（复数） 表面
+techniques	n.（复数） 方法、技能
+this	det.（限定词） 这、这个
+tiny	adj. 极小的
+together	adv. 一起
+use	n. 使用； v. 使用、利用
+using	v.（-ing 形式） 使用（use 的现在分词，此处作方式状语/定语）
+valleys	n.（复数） 山谷、河谷
+ability	n. 能力
+abroad	adv. 国外
+across	prep. 横跨、遍及
+agriculture	n. 农业
+allow	v. 允许、使能够
+allowing	v.（-ing 形式） 使能够、允许（allow 的现在分词）
+approach	v. 着手处理、应对、接近、靠近； n. 方法
+approaching	adj. 逼近的、即将来临的
+associated	v.（过去分词） 与……相关的（be associated with）
+based	v.（过去分词） 以……为基础（be based on）
+be	v. 是、成为
+between	prep. 在……之间
+broad	adj. 宽广的；广泛的、宽泛的
+chemical	adj. 化学的
+cognitive	adj. 认知的
+communicate	v. 交流、沟通
+communication	n. 交流、沟通
+communities	n.（复数） 群体、群落
+consists	v. 由……组成（consist of）
+created	v. 创造
+creating	v.（-ing 形式） 创造、产生（create 的现在分词）
+creations	n.（复数） 创作、作品
+currents	n.（复数） 洋流、水流、电流
+developed	v.（过去式） 产生、形成（develop from 源于）； adj. 发达的、发展成熟的
+driven	v.（过去分词） 驱动、驱使（be driven by 由……驱动）
+easier	adj.（比较级） 更容易的（easy 的比较级）
+economic	adj. 经济的
+ecosystems	n.（复数） 生态系统
+emerged	v. 出现
+employment	n. 就业、雇用
+enables	v. 使能够
+environments	n.（复数） 环境
+era	n. 时代
+eruptions	n.（复数） 爆发、喷发
+escape	v. 逃脱
+experience	n. 经验、体验
+features	n.（复数） 特征
+field	n. 领域、学科、田野、场地
+fish	n. 鱼
+flourished	v. 繁荣
+food	n. 食物
+forecasts	n.（复数） 预报、预测
+form	v. 形成； n. 形式
+found	v.（过去分词） 发现、找到（find 的过去分词）、创建、建立
+frequency	n. 频率
+fuels	n.（复数） 燃料
+function	v. 运作、起作用； n. 功能
+fundamental	adj. 基本的、根本的
+greater	adj.（比较级） 更大的（great 的比较级）
+groups	n.（复数） 群（体）、组
+habitats	n.（复数） 栖息地
+health	n. 健康
+helps	v. 帮助、有助于（help 的第三人称单数）
+history	n. 历史（学）
+however	adv. 然而、不过
+intellectual	adj. 智力的、知识的
+interactions	n.（复数） 相互作用
+investigate	v. 调查
+irregular	adj. 不规律的、不规则的
+kept	v.（过去分词） 保持、使处于（keep 的过去分词）
+knowledge	n. 知识
+known	v.（过去分词） 知道；（be known for 以……闻名）
+landscapes	n.（复数） 地貌、局面
+large	adj. 大的
+light	n. 光（线）、光、光线
+long	adj. 长的
+look	v. 看
+loss	n. 丧失、损失
+male	adj. 雄性的
+manage	v. 控制、调控；设法做到
+many	adj. 许多的
+marine	adj. 海洋的
+memory	n. 记忆力
+meteorologists	n.（复数） 气象学家
+millennia	n.（复数） 数千年（millennium 的复数）
+minerals	n.（复数） 矿物质
+missions	n.（复数） 使命
+months	n.（复数） 月
+mood	n. 情绪、氛围
+more	adj.（比较级） 更多的（much/many 的比较级）； adv. 更、更加
+moving	v.（-ing 形式） 移动
+nutrients	n.（复数） 营养物
+paintings	n.（复数） 绘画、画作
+parts	n.（复数） 部分、部件
+perform	v. 执行、表演
+place	n. 地方
+planets	n.（复数） 行星
+pollution	n. 污染
+population	n. 人口、数量、种群
+populations	n.（复数） 人口、数量、种群
+practices	n.（复数） 实践、练习、做法
+prehistoric	adj. 史前时期
+process	n. 过程
+produce	v. 生产
+produced	v.（过去分词） 生产
+production	n. 生产、产生
+rapid	adj. 快速的
+reasoning	n. 推理、论证
+regions	n.（复数） 地区、区域（region 的复数）
+regularly	adv. 定期地、有规律地
+remains	n.（复数） 遗迹、遗骸、残余物
+represent	v. 代表、描绘
+result	n. 结果； v. 由……造成（result from 由……引起）
+rivers	n.（复数） 河流
+roles	n.（复数） 角色、作用
+rotation	n. 旋转、自转
+scientists	n.（复数） 科学家
+shells	n.（复数） 壳
+so	adv. 因此、如此
+some	det.（限定词） 一些
+spanning	v.（-ing 形式） 持续（时间）、横跨
+specifically	adv. 专门地、更确切地说
+spiritual	adj. 精神的、心灵的
+square	adj. 平方的、方形的 n. 广场；正方形
+sun	n. 太阳
+survival	n. 生存
+system	n. 系统、体系
+technique	n. 方法、技能
+tell	v. 讲述、判断
+thinking	n. 思维、思考
+thought	n. 思维、思想；想法
+through	prep. 通过、穿过、凭借
+times	n.（复数） 时间、时期、次数、倍数
+tools	n.（复数） 工具
+understanding	v.（-ing 形式） 理解、认识、理解
+underwater	adj. 水下的、水中的
+used	v.（过去式/过去分词） 使用（use 的过去式/use 的过去分词）
+variations	n.（复数） 变化
+varied	adj. 多种多样的、各不相同的
+vary	v. 改变、相异
+water	n. 水
+ways	n.（复数） 方式、方面、路
+weather	n. 天气
+while	conj. 当……时；而（表对比）
+window	n. 窗口、途径
+without	prep. 没有……
+works	n.（复数） 工作、作品
+world	n. 世界
+absorbing	v.（-ing 形式） 吸取
+absorption	n. 吸收
+accelerating	v.（-ing 形式） 加速、使加速
+accumulation	n. 累积
+acquisition	n. 获得；（language acquisition 语言习得）
+activities	n.（复数） 活动
+actors	n.（复数） 演员
+adapt	v. 适应
+adapted	v. 适应
+addresses	v. 探讨、涉及、应对 n. 地址
+advancing	v.（-ing 形式） 推进、促进（advance 的现在分词）
+advantageous	adj. 有利的
+affect	v. 影响
+affecting	v.（-ing 形式） 影响
+against	prep. 抵御、防备；反对
+age	n. 年代、年龄；老龄化
+ago	adv. 以前
+aiming	v.（-ing 形式） 瞄准
+allowed	v. 使能够、允许（allow 的过去式）
+allows	v. 允许、使能够（allow 的第三人称单数）
+along	prep. 沿着
+alternate	adj. 另一种的、替代的 v. 交替、轮流
+amount	n. 数量
+an	art. 一个（用于元音音素前）
+anatomy	n. 解剖学
+ancestors	n.（复数） 祖先
+anchor	v. 使固定、扎根（n. 锚）
+animal	n. 动物
+animals	n.（复数） 动物
+another	pron. 另一个
+any	det.（限定词） 任何、任一
+appears	v. 出现、看起来
+archaeological	adj. 考古的、考古学的
+archaeologists	n.（复数） 考古学家
+architecture	n. 建筑
+area	n. 地区
+around	prep. 在……周围、大约
+arrival	n. 到来、抵达
+art	n. 艺术
+artificial	adj. 人工的
+artistry	n. 艺术性、技艺
+artworks	n.（复数） 艺术品、艺术作品
+aspects	n.（复数） 方面
+attempted	v. 试图、努力
+audio	n. 声音、音频
+authority	n. 权威
+awareness	n. 意识、认识
+away	adv. 离开、远离
+balance	n. 平衡
+balanced	adj. 均衡的、匀称的
+because	conj. 因为
+been	v.（过去分词） 是（be 的过去分词）
+before	prep. 在……之前
+began	v. 开始（begin 的过去式）
+begin	v. 开始
+believed	v.（过去分词） 认为、相信
+beneath	prep. 在……下面
+berries	n.（复数） 浆果
+birth	n. 出身、生育；起源
+blood	n. 血液
+blue	adj. 蓝色的
+both	pron. 两者都
+brain	n. 脑
+breaking	v.（-ing 形式） 打碎、分裂
+buildings	n.（复数） 建筑物
+burning	v.（-ing 形式） （使）燃烧
+businesses	n.（复数） 生意、事务、企业
+camels	n.（复数） 骆驼（camel 的复数）
+cameras	n.（复数） 照相机
+capita	n. 人、人头（per capita 人均）
+care	n. 照顾
+carve	v. 切、刻
+cascade	n. 连锁反应、瀑布
+catastrophic	adj. 灾难性的
+cats	n.（复数） 猫；（big cats 大型猫科动物）
+caused	v.（过去分词） 引起
+causes	v. 引起
+cells	n.（复数） 细胞（cell 的复数）
+centimeter	n. 厘米
+ceremonies	n.（复数） 仪式
+children	n.（复数） 儿童（child 的复数）
+cities	n.（复数） 城市（city 的复数）
+climate	n. 气候
+climates	n.（复数） 气候
+clocks	n.（复数） 钟
+clothing	n. 衣服
+coastlines	n.（复数） 海岸线
+coherent	adj. 连贯的
+colder	adj. 寒冷的
+collect	v. 收集、聚集
+collected	v. 收集、聚集
+collide	v. 碰撞、相撞
+colony	n. 居住在一起的群体、殖民地；聚集区
+combines	v. （使）结合
+commissioned	v.（过去分词） 委托制作（commission 的过去分词）
+common	adj. 常见的、共有的
+community	n. 群体、群落
+comparing	v.（-ing 形式） 对比
+compounds	n.（复数） 化合物、混合物
+concentration	n. 聚集
+concept	n. 概念、观念
+conclusions	n.（复数） 结论
+concrete	n. 混凝土（adj. 具体的）
+connect	v. 连接
+connection	n. 联系、关联
+consciousness	n. 意识、知觉
+considered	v.（过去分词） 考虑、认为
+consistent	adj. 一致的；稳定的
+construction	n. 建造（物）
+consumption	n. 消耗、消费
+contain	v. 包含、容纳
+continents	n.（复数） 大陆
+contrast	n. 对比、差别
+contributed	v. 贡献、促成（contribute 的过去式）
+contributions	n.（复数） 贡献
+conversely	adv. 相反地
+convey	v. 传达（想法等）
+cooking	v.（-ing 形式） 烹饪
+craftsmen	n.（复数） 工匠、手艺人
+creatures	n.（复数） (尤其是不明的或想象中的）生物
+cultivate	v. 培养、培育、耕种、种植（农作物）
+culture	n. 文化、文明
+cultures	n.（复数） 文化、文明
+current	adj. 当前的
+darkness	n. 黑暗
+day	n. 白天、日
+daylight	n. 日光、白昼
+debates	n.（复数） 争论、辩论
+decades	n.（复数） 十年
+declined	v. 下降
+decorative	adj. 装饰性的
+decreased	v. （使）下降
+decreases	v. （使）下降
+deeply	adv. 深深地、深刻地
+define	v. 定义；阐述、限定（界限）、勾画轮廓
+defined	v. 定义；阐述、限定（界限）、勾画轮廓
+democracy	n. 民主、民主制度
+demonstrate	v. 证明、展示
+depicted	v. 描绘
+derived	v.（过去分词） 来源于、提取自（be derived from）
+derives	v. 获得
+describe	v. 描述
+describes	v. 描述
+desert	n. 沙漠
+designed	v.（过去分词） 设计（be designed to 旨在）
+despite	conj. 尽管、虽然
+develop	v. 发展
+did	v. 做（do 的过去式）；（助动词）
+difference	n. 不同
+different	adj. 不同的
+discover	v. 发现
+discovery	n. 发现
+distribute	v. 分配、输送
+disturbances	n.（复数） 扰乱
+diverse	adj. 各种各样的、不同的
+diversification	n. 多样化、多元化
+diversifying	v.（-ing 形式） 使多样化
+diversity	n. 多样性
+dominated	v. （处于）支配（地位）
+down	prep. 沿着……向下
+drama	n. 戏剧（性场面）
+dramatic	adj. 剧烈的、显著的；突然的
+drive	v. 驱赶、驱使、开车、驾驶
+dynamic	adj. 动态的
+dynamics	n.（复数） 动态、相互作用关系
+earthquakes	n.（复数） 地震
+ecological	adj. 生态的、生态学的
+education	n. 教育
+educational	adj. 教育的、有教育意义的
+effect	n. 影响
+effects	n.（复数） 影响
+efforts	n.（复数） 努力
+elaborate	adj. 精心制作的、繁复精美的
+emerge	v. 出现
+emperors	n.（复数） 皇帝
+employ	v. 使用、雇佣
+encompass	v. 包含、涵盖
+encouraging	v.（-ing 形式） 鼓励、促使
+endures	v. 承受、经得住
+energy	n. 能量
+engage	v. 从事；吸引、加入
+engaging	v.（-ing 形式） 从事；吸引、加入
+enhance	v. 提高
+enhances	v. 提高
+enriching	v.（-ing 形式） 使丰富；充实、富饶
+ensuring	v.（-ing 形式） 确保
+entertainment	n. 娱乐
+environmental	adj. 环境的
+equally	adv. 同样地、平等地
+eras	n.（复数） 时代
+essential	adj. 至关重要的
+establishment	n. 建立、确立
+European	adj. 欧洲的
+evaluating	v.（-ing 形式） 评估
+even	adv. 甚至、连……也
+eventually	adv. 最终
+examine	v. 仔细检查
+example	n. 例子
+excavations	n.（复数） 挖掘
+excess	adj. 过剩的、过多的 n. 过量、过度
+excessive	adj. 过多的
+exchange	n. 交换
+exchanges	n.（复数） 交换
+exemplified	v.（过去分词） 以……为例证、是……的典型
+exerted	v. 费（力）；施加（影响等）
+exhaustion	n. 疲惫、筋疲力尽
+exhibits	n.（复数） 展品（exhibit 的复数）
+expand	v. 扩大；使……发展
+expensive	adj. 昂贵的
+experienced	v. 经历
+experiment	v. 做实验、尝试 n. 实验、试验
+explains	v. 解释
+explores	v. 探索、勘探
+exploring	v.（-ing 形式） 探索、勘探
+expose	v. 使暴露
+expression	n. 表达、表现（artistic expression 艺术表现）
+facilities	n.（复数） 设施
+fact	n. 事实
+factories	n.（复数） 工厂
+far	adv. 远；（比较级）……得多
+fascinating	adj. 迷人的、极有吸引力的
+fasts	v. 禁食（fast 的第三人称单数）
+feat	n. 功绩
+featured	v.（过去式） 以……为特色（feature 的过去式）
+feed	v. 喂养
+feedback	n. 反馈
+feeding	v.（-ing 形式） 进食、觅食
+find	v. 发现
+first	adj. 第一的、最初的
+flood	n. 洪水
+focus	n. 关注
+focusing	v.（-ing 形式） 聚焦于、集中关注（focus 的现在分词）
+formation	n. 形成、地层
+forming	v.（-ing 形式） 形成
+fostering	v.（-ing 形式） 促进
+foundation	n. 基础
+fragments	n.（复数） 碎片
+full	adj. 完全的、充分的
+functional	adj. 实用的、起作用的
+functionally	adv. 在功能上
+functions	n.（复数） 功能
+fused	v.（过去分词） 融合
+galaxies	n.（复数） 星系
+gather	v. （使）聚集
+gender	n. 性别
+general	adj. 普遍的、大体的
+generate	v. 生产
+genre	n. 体裁、类型
+geologists	n.（复数） 地质学家
+geothermal	adj. 地热的
+global	adj. 全球的、全世界的
+globe	n. 全球、球体
+governing	v.（-ing 形式） 统治、治理
+governments	n.（复数） 政府
+grains	n.（复数） 谷物、颗粒
+gravity	n. 重力
+greatest	adj.（最高级） 最伟大的（great 的最高级）
+greatly	adv. 极大地、大大地
+greenhouse	n. 温室（greenhouse gases 温室气体）
+guided	v.（过去分词） 引导、指引（be guided by 受……指引）
+habitat	n. 栖息地
+had	v. 有；（助动词，构成过去完成时）
+hand	n. 手
+hazard	n. 危险
+heated	v.（过去分词） 加热
+heating	n. 加热、受热
+help	v. 帮助、有助于
+hibernation	n. 冬眠
+his	pron. 他的
+historical	adj. 历史的
+hits	v. 照射到、击中
+hold	v. 具有、拥有、拿、握住、举行
+hormone	n. 激素、荷尔蒙
+host	v. 拥有、容纳、主办 n. 主人、（活动）主办方
+hosts	v. 拥有、容纳（host 的第三人称单数）
+hubs	n.（复数） 中心、枢纽
+human	adj. 人类的（n. 人）
+hunted	v. 打猎
+hunting	v.（-ing 形式） 打猎
+icy	adj. 结冰的、冰冷的
+idea	n. 观点、想法
+ideals	n.（复数） 理想、理念
+identifying	v.（-ing 形式） 识别、发现
+identity	n. 身份、同一性
+illegal	adj. 非法的、违法的
+illness	n. 疾病
+immigrants	n.（复数） （外来）移民
+impact	v. 影响、撞击
+impacts	n.（复数） 影响、撞击
+improve	v. 改进、提高
+improves	v. 改进、提高
+incidents	n.（复数） 事件（incident 的复数）
+incorporated	v. 混合、并入；包含
+inductive	adj. 归纳的（inductive thinking 归纳思维）
+industries	n.（复数） 行业、工业
+inequality	n. 不平等
+influenced	v.（过去分词） 受……影响（influence 的过去分词）
+influx	n. 涌入、流入
+information	n. 信息
+infuse	v. 注入、灌注
+ingeniously	adv. 巧妙地、设计精巧地
+innovation	n. 创新
+innovative	adj. 创新的
+inspire	v. 激发
+instance	n. 例子 （for instance = for example，例如）
+instruments	n.（复数） 乐器、工具
+interact	v. 相互作用
+interacted	v.（过去分词） 相互作用
+interdependence	n. 相互依存
+interest	n. 兴趣、利益
+introduction	n. 引入、出现（the introduction of 引进）
+invention	n. 发明
+invertebrates	n. 无脊椎动物
+investigation	n. 调查
+investigations	n.（复数） 调查
+involves	v. 涉及
+involving	v.（-ing 形式） 涉及
+jigsaw	n. 拼图（jigsaw puzzle 拼图游戏）
+just	adv. 仅仅、刚刚、正好
+key	adj. 关键的、重要的 n. 钥匙；关键、答案
+kinds	n.（复数） 种类
+lakes	n.（复数） 湖
+land	n. 土地、陆地
+language	n. 语言
+larger	adj.（比较级） 更大的（large 的比较级）
+later	adv. 后来
+layer	n. 层
+layers	n.（复数） 层
+learn	v. 学习
+leaving	v.（-ing 形式） 离开、留下、使处于……状态
+led	v. 导致、通向（lead 的过去式）
+legs	n.（复数） 腿
+let	v. 让
+literacy	n. 读写能力(=文盲反义词）
+literature	n. 文学
+lived	v. 生活、居住
+lives	n.（复数） 生命、生活、一生
+logical	adj. 逻辑的、合理的
+longer	adv. 更久、更长（long 的比较级）
+losses	n.（复数） 丧失、损失
+lungs	n.（复数） 肺
+lyrics	n.（复数） 歌词
+maintaining	v.（-ing 形式） 维持、保持
+make	v. 使得、做出
+makes	v. 使得、使成为（make 的第三人称单数）
+males	n.（复数） 雄性动物
+marked	v. 标志着、成为……的标志
+masks	n.（复数） 面具、面罩
+massive	adj. 巨大的、大规模的
+matched	v.（过去分词） 相匹配（的人或物）
+material	n. 物质（的）、材料（的）
+materials	n.（复数） 物质（的）、材料（的）
+may	v.（情态动词） 可能、可以（情态动词）
+meaning	n. 意思
+meat	n. 肉
+mechanisms	n.（复数） 机制
+melodies	n.（复数） 旋律、曲调
+melting	v.（-ing 形式） 融化、消融
+mental	adj. 心理上的
+messages	n.（复数） 信息
+methods	n.（复数） 方法
+meticulously	adv. 一丝不苟地、细致地
+microscopic	adj. 微小的、需用显微镜才能看到的
+migration	n. 迁徙
+mind	n. 思维、想法
+model	n. 模型
+models	n.（复数） 模型
+moisture	n. 潮湿
+moral	adj. 道德的
+mountains	n.（复数） 山
+move	v. 移动
+movements	n.（复数） （艺术）流派、运动
+multiple	adj. 多个的；多种的、多次的
+municipalities	n.（复数） 市政当局、自治市
+mythology	n. 神话、神话体系
+narrative	adj. 叙事的、叙述的（n. 叙事、故事）
+nature	n. 自然、本质
+necessity	n. 必要性、必需品
+need	n. 需要、需求
+needed	v.（过去分词） 需要（need 的过去分词，作定语）
+negative	adj. 负面的、阴性的
+no	det.（限定词） 没有、无
+now	adv. 现在、如今
+nuts	n.（复数） 坚果
+observe	v. 观察（到）；遵从（法律等）
+observed	v. 观察（到）；遵从（法律等）
+obtain	v. 获得
+oceans	n.（复数） 海洋
+offer	v. 提供
+offspring	n. 后代
+once	conj. 一旦
+only	adv. 仅仅、只
+orbiting	v.（-ing 形式） 环绕……运行（orbit 的现在分词）
+order	n. 秩序、顺序、命令
+originated	v. 起源、发源（originate 的过去式）
+ornate	adj. 华丽的、装饰繁复的
+other	adj. 其他的、另外的
+others	n.（复数） 其他人、其他事物
+overall	adj. 总体（的）
+own	adj. 自己的
+particularly	adv. 尤其、特别
+patrons	n.（复数） 赞助人、资助者
+peace	n. 和平
+peers	n.（复数） 同龄人、同行
+perceive	v. 感知、认为
+perception	n. 感知
+performances	n.（复数） 表演、表现；性能
+performers	n.（复数） 表演者
+period	n. 时期
+periods	n.（复数） 时期
+permanent	adj. 永久的
+perspective	n. 观点；透视画法
+philosophy	n. 哲学
+physical	adj. 身体的、实物的（=可以被看见、摸到的）；物理的
+pioneered	v. 开创、率先采用（pioneer 的过去式）
+planting	n. 种植、栽种、植物、工厂
+played	v. 玩、扮演；发挥（play a role in 发挥作用）
+playful	adj. 好玩的、嬉戏的
+playing	v.（-ing 形式） 发挥（play a role in 发挥作用）
+plays	v. 玩、扮演；发挥（play a role in 发挥作用）
+political	adj. 政治的
+poor	adj. 贫穷的、差的、可怜的
+pots	n.（复数） 罐
+powered	v.（过去分词） 由……驱动（be powered by）
+practice	n. 实践、练习、做法
+precise	adj. 精准的
+predict	v. 预言、预示
+preparation	n. 准备、筹备
+pressed	v.（过去分词） 压、压紧
+primarily	adv. 主要地
+primary	adj. 主要的、最初的
+principles	n.（复数） 原则、原理
+private	adj. 私有的
+processes	n.（复数） 过程
+producing	v.（-ing 形式） 生产
+product	n. 产品
+productivity	n. 生产率
+promoting	v.（-ing 形式） 促进
+protect	v. 保护
+providing	v.（-ing 形式） 提供（provide 的现在分词）
+purification	n. 净化
+push	v. 推
+questions	n.（复数） 问题
+rain	n. 雨水
+range	n. 范围、山脉；大牧场
+rapidly	adv. 迅速地、快速地
+reach	v. 到达、达到、达成
+reached	v.（过去分词） 达到、进入（reach 的过去分词）
+reason	n. 理性、理智、原因、理由
+recipients	n.（复数） 接受者、受助者
+recognized	v. 识别、意识到；承认、赏识
+reconstruct	v. 重建、使再现
+redefined	v. 重新定义、改定（redefine 的过去式）
+redistribute	v. 重新分配、再分配
+reduce	v. 减少、降低
+reefs	n.（复数） 礁
+refers	v. 指的是、提及（refer to）
+region	n. 地区、区域
+related	adj. 有亲缘关系的、相关的
+release	v. 释放
+removal	n. 移除
+removing	v.（-ing 形式） 移除
+renewed	v.（过去分词） 重新焕发的、新的（renewed interest 重燃的兴趣）
+replicate	v. 复制
+reproduce	v. 繁殖
+require	v. 要求、需要
+research	n. 研究
+respond	v. 回应
+resulted	v. 导致、产生（result in 导致）
+retain	v. 保留
+retrieve	v. 找回、检索
+retrieves	v. 找回、检索
+reusable	adj. 可重复使用的
+reveals	v. 显示、揭露
+revolution	n. 革命
+rhythm	n. 节奏
+rhythms	n.（复数） 节奏
+riders	n.（复数） 骑手、骑行者
+risks	n.（复数） 风险
+rituals	n.（复数） 典礼
+rock	n. 岩石
+rocks	n.（复数） 岩石
+roots	n.（复数） 根、根源
+rural	adj. 乡村的
+same	adj. 相同的、同一的
+say	v. 说、宣称、例如
+scenes	n.（复数） 景象、场面
+science	n. 科学
+scientific	adj. 科学的
+seasons	n.（复数） 季节
+seeds	n.（复数） 种子
+seeking	v.（-ing 形式） 寻求、寻找
+selective	adj. 选择性的、有选择的
+senses	n.（复数） 感官、感觉、感觉、意识
+sensors	n.（复数） 传感器
+service	n. 服役、服务
+several	adj. 几个、若干
+severe	adj. 严重的、剧烈的
+sewage	n. 污水、下水道（sewage systems 排污系统）
+shaped	v.（过去分词） 塑造、使成形（shape 的过去分词）
+shelter	n. 遮蔽处
+shift	v. 转换
+show	v. 表明、展示
+signals	n.（复数） 信号
+significance	n. 意义、重要性
+significantly	adv. 显著地、大大地
+silk	n. 丝绸
+simple	adj. 简单的
+simpler	adj.（比较级） 更简单的（simple 的比较级）
+since	conj. 自从、因为
+sit	v. 坐
+sites	n.（复数） 场所、地点
+skeletons	n.（复数） 骨架
+skylines	n.（复数） 天际线、城市轮廓
+skyscrapers	n.（复数） 摩天楼
+slide	v. 滑动
+slightly	adv. 略微、稍微
+slowly	adv. 缓慢地
+socially	adv. 在社会方面、社交上
+soldiers	n.（复数） 士兵
+solid	adj. 固体的；坚固的、可靠的
+sophisticated	adj. 复杂的、高级的
+sound	n. 声音
+sounds	n.（复数） 声音
+sources	n.（复数） 来源
+specific	adj. 特定的、明确的
+speech	n. 说话
+spread	n. 扩散
+spring	n. 春天、泉水；弹簧
+start	v. 开始、创办
+state	n. 状态、状况
+steadily	adv. 稳定地
+steam	n. 蒸汽
+sticks	n.（复数） 棍
+stone	n. 石头
+store	v. 储存
+stores	v. 储存、存储 n. 商店、店铺
+streets	n.（复数） 街道
+strengthens	v. （使）加强
+stretch	v. （使）延伸
+strong	adj. 强有力的、强烈的
+structure	n. 结构
+students	n.（复数） 学生
+study	v. 研究
+style	n. 风格
+submerged	v. （使）淹没
+suffered	v.（过去分词） 遭受
+suggests	v. 提出、表明；暗示、认为
+sunlight	n. 阳光
+supported	v.（过去分词） 支持、支撑
+surprise	n. 惊讶
+sustainable	adj. 可持续的
+sustained	v.（过去分词） 维持、支撑、遭受
+symbolism	n. 象征（手法、意义）
+systematically	adv. 系统地、有条理地
+systems	n.（复数） 系统、体系（system 的复数）
+tales	n.（复数） 故事
+tasks	n.（复数） 任务
+technical	adj. 技术的、专业的
+technologies	n.（复数） 技术
+technology	n. 技术
+temperatures	n.（复数） 温度
+than	prep. 比
+them	pron. 他们、它们（宾格）
+there	pron. （there be 句型中）有
+though	conj. 虽然、尽管
+thousands	num. 千
+traditional	adj. 传统的
+traditions	n.（复数） 传统
+trains	n.（复数） 火车
+traits	n.（复数） 特征、特点
+transforms	v. （使）改变
+transitional	adj. 过渡性的
+transportation	n. 交通运输
+transporting	v.（-ing 形式） 运输
+travel	v. 旅行、行进
+trends	n.（复数） 趋势
+triggers	v. 引起
+turtles	n.（复数） 龟
+types	n.（复数） 种类
+typically	adv. 通常、典型地
+uncover	v. 揭示、发掘
+undergo	v. 经历
+underground	adv. 地下（的）
+underneath	adv. 在下面
+unearthing	v.（-ing 形式） 发掘、挖出（unearth 的现在分词）
+up	adv. （build up）积聚、逐渐增强
+upward	adv. 向上
+urban	adj. 城市的
+usually	adv. 通常
+vast	adj. 巨大的
+vegetables	n.（复数） 蔬菜
+vegetation	n. 植被
+vibrant	adj. 充满活力的、鲜明的
+visitors	n.（复数） 参观者、游客
+visual	adj. 视觉的
+volcanic	adj. 火山的
+voyages	n.（复数） 航程
+warms	v. （使）变暖
+warmth	n. 温暖、热量
+we	pron. 我们
+weapons	n.（复数） 武器
+well	adv. 好、充分地
+were	v. 是（be 的过去式复数）
+what	pron. 什么；……的事物
+wheels	n.（复数） 轮子
+when	conj. 当……时
+who	pron. 谁；……的人（关系代词）
+why	conj. 为什么
+widely	adv. 广泛地、普遍地
+wider	adj.（比较级） 更广泛的（wide 的比较级）
+wildlife	n. 野生动物
+wind	n. 风
+winds	n.（复数） 风
+within	prep. 在……里
+witnessed	v. 见证
+words	n.（复数） 词、话语
+work	v. 工作、起作用
+workers	n.（复数） 工人、工蜂
+workplaces	n.（复数） 工作场所
+years	n.（复数） 年、岁
+yield	v. 产生、出产、屈服、让步
+`,
 };
 
 const BUILTIN_BOOK_NAMES = Object.keys(BUILTIN_RAW);
@@ -5424,9 +6296,11 @@ function rebuildBookSelect(){
   rebuildBookBtns();
   const tot = $('builtinTotal');
   if (tot) tot.textContent = String(BUILTIN_BOOK_NAMES.reduce((s,n)=>s+getBookEntries(n).length, 0));
+  const cnt = $('builtinBooks');           // 「N 本」也跟词库数量走，别再硬编码
+  if (cnt) cnt.textContent = String(BUILTIN_BOOK_NAMES.length);
 }
 
-/* 三本词汇书的卡片式按钮（词库页点击即选） */
+/* 各本词汇书的卡片式按钮（词库页点击即选） */
 function rebuildBookBtns(){
   const box = $('bookBtns');
   if (!box) return;
