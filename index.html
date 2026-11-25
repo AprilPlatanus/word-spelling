@@ -6032,14 +6032,20 @@ function renderLastResult(){
     </div>
     <details class="res-fold" id="resFold">
       <summary>
-        <span class="rf-t"><i class="rf-arrow">▶</i><b>📋 本次答题明细</b>
+        <span class="rf-t"><i class="rf-arrow">▶</i><b>📋 本次错词明细</b>
           <span class="muted">· 共 ${items.length} 词 · 错词 <b class="bad">${wrongItems.length}</b> 个 · 点击展开/收起</span>
         </span>
-        <span class="muted" style="font-size:12px">逐题对错与正确答案</span>
+        <span class="muted" style="font-size:12px">只列答错的词，答对的词不显示</span>
       </summary>
-      <div class="rf-body">
-    <table class="wrong-table"><tr><th>#</th><th>单词</th><th>提示</th><th>拼写</th><th>其余词性释义</th><th>扩展词</th><th>结果</th><th>正确答案</th></tr>`;
-  items.forEach((it,i)=>{
+      <div class="rf-body">`;
+  // 明细只列错词，答对的词不再显示
+  if (!wrongItems.length){
+    html += `<div class="empty" style="padding:14px 0">🎉 本次全部答对，没有错词。</div>`;
+  } else {
+    html += `<table class="wrong-table"><tr><th>#</th><th>单词</th><th>提示</th><th>拼写</th><th>其余词性释义</th><th>扩展词</th><th>正确答案</th></tr>`;
+  }
+  items.forEach((it,idx)=>{
+    if (!it.isWrong) return;
     const q = it.q;
     const senseTxt = it.g.senseResults.length
       ? it.g.senseResults.map(s=>`${esc(s.sense.pos||'')} ${esc(s.sense.meaning||'')} → <span class="${s.ok?'ok':'bad'}">${s.ok?'✓':'✗'}</span>`).join('<br>')
@@ -6050,11 +6056,11 @@ function renderLastResult(){
     const spellTxt = `${esc((q.answer&&q.answer.spelling)||'—')} → <span class="${it.g.spellingOk?'ok':'bad'}">${it.g.spellingOk?'✓':'✗'}</span>`;
     const ansSenses = q.entry.senses.map(s=>`${esc(s.pos||'')} ${esc(s.meaning||'')}`).join('<br>');
     const ansAdv = advOf(q.entry.word, q.entry.adv);
-    const result = it.isWrong ? '<span class="badge bad">错词</span>' : '<span class="badge ok">对</span>';
-    html += `<tr><td>${i+1}</td><td><b>${esc(q.entry.word)}</b></td><td class="muted" style="font-family:Georgia,serif;letter-spacing:2px">${esc(q.hint)}</td>
-      <td>${spellTxt}</td><td>${senseTxt}</td><td>${extTxt}</td><td>${result}</td><td class="muted">${ansSenses}${ansAdv?`<br><span class="adv-line"><span class="adv-tag">拔高</span><span class="adv-val">${esc(ansAdv)}</span></span>`:''}</td></tr>`;
+    html += `<tr><td>${idx+1}</td><td><b>${esc(q.entry.word)}</b></td><td class="muted" style="font-family:Georgia,serif;letter-spacing:2px">${esc(q.hint)}</td>
+      <td>${spellTxt}</td><td>${senseTxt}</td><td>${extTxt}</td><td class="muted">${ansSenses}${ansAdv?`<br><span class="adv-line"><span class="adv-tag">拔高</span><span class="adv-val">${esc(ansAdv)}</span></span>`:''}</td></tr>`;
   });
-  html += '</table></div></details>';
+  if (wrongItems.length) html += '</table>';
+  html += '</div></details>';
   html += `<div class="form-row" style="margin-top:14px" id="resultActions">
     ${isRec?'':`<button class="btn sm" id="retestWrongBtn">🔁 重测错词（${wrongItems.length}）</button>`}
     <button class="btn ghost sm" id="exportBtn">⬇️ 导出本次成绩 CSV</button>
