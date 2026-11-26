@@ -560,7 +560,7 @@ footer code{color:var(--gold2)}
           <div class="form-row" style="gap:8px">
             <input type="text" id="pickCount" value="50" placeholder="50" inputmode="numeric" style="flex:1;min-width:0">
             <label style="margin:0;font-size:13px;display:flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer">
-              <input type="checkbox" id="pickAll" style="width:auto;accent-color:var(--gold)"> <span id="pickAllTxt">全部单词</span>
+              <input type="checkbox" id="pickAll" checked style="width:auto;accent-color:var(--gold)"> <span id="pickAllTxt">全部单词</span>
             </label>
           </div>
         </div>
@@ -583,7 +583,7 @@ footer code{color:var(--gold2)}
           <label>判错标准</label>
           <select id="wrongRule">
             <option value="any">拼写或任一释义错 → 记入错词（推荐）</option>
-            <option value="spelling">仅拼写错误 → 记入错词</option>
+            <option value="spelling" selected>仅拼写错误 → 记入错词</option>
           </select>
         </div>
         <div>
@@ -606,7 +606,7 @@ footer code{color:var(--gold2)}
           <label>词性释义显示</label>
           <select id="senseShow">
             <option value="random">随机显示一个词性 + 释义（推荐）</option>
-            <option value="all">全部显示（只考拼写）</option>
+            <option value="all" selected>全部显示（只考拼写）</option>
           </select>
         </div>
         <div>
@@ -6395,7 +6395,7 @@ function updateRangeInfo(syncCount){
   if (rc) rc.textContent = String(n);
   if (syncCount){
     $('pickCount').value = String(n);
-    $('pickAll').checked = false;
+    // 勾选状态保持用户/默认的选择（默认「全部（整个范围）」），不要在这里自动取消
   }
   markBookBtn();
   renderPicked();
@@ -6462,8 +6462,12 @@ $('builtinToggle').onclick = () => {
 applyBuiltinOpen();
 
 /* ---------- 测试设置记忆 ---------- */
+/* 设置默认值版本：改动页面默认答题规则时 +1，浏览器里的旧缓存会自动作废（词库书 / 范围仍保留） */
+const SETTINGS_VER = 2;
+
 function saveSettings(){
   localStorage.setItem(LS.settings, JSON.stringify({
+    ver: SETTINGS_VER,
     pickCount: $('pickCount').value,
     pickAll: !!$('pickAll').checked,
     hintMode: $('hintMode').value,
@@ -6483,14 +6487,18 @@ function loadSettings(){
   if (!raw) return;
   try{
     const s = JSON.parse(raw);
-    if (s.pickCount) $('pickCount').value = s.pickCount;
-    if (s.pickAll) $('pickAll').checked = true;
-    if (s.hintMode) $('hintMode').value = s.hintMode;
-    if (s.matchMode) $('matchMode').value = s.matchMode;
-    if (s.wrongRule) $('wrongRule').value = s.wrongRule;
-    if (s.timeLimit !== undefined) $('timeLimit').value = String(s.timeLimit);
-    if (s.senseShow) $('senseShow').value = s.senseShow;
-    if (s.extEnabled) $('extToggle').checked = true;
+    // 旧版缓存（ver 不匹配）：答题规则一律回到新的页面默认值，只恢复词库进度
+    const stale = s.ver !== SETTINGS_VER;
+    if (!stale){
+      if (s.pickCount) $('pickCount').value = s.pickCount;
+      if (s.pickAll !== undefined) $('pickAll').checked = !!s.pickAll;
+      if (s.hintMode) $('hintMode').value = s.hintMode;
+      if (s.matchMode) $('matchMode').value = s.matchMode;
+      if (s.wrongRule) $('wrongRule').value = s.wrongRule;
+      if (s.timeLimit !== undefined) $('timeLimit').value = String(s.timeLimit);
+      if (s.senseShow) $('senseShow').value = s.senseShow;
+      if (s.extEnabled !== undefined) $('extToggle').checked = !!s.extEnabled;
+    }
     if (s.libSource === 'custom' || s.libSource === 'builtin') $('libSource').value = s.libSource;
     if (s.book && BUILTIN_RAW[s.book]) $('selBook').value = s.book;
     if (s.rangeFrom) $('rangeFrom').value = s.rangeFrom;
@@ -6756,12 +6764,12 @@ function restoreProgress(){
     if (!snap.questions || !snap.questions.length) return false;
     session = {
       student: snap.student || '', libName: snap.libName,
-      limit: snap.limit, showAll: !!snap.showAll, wrongRule: snap.wrongRule || 'any',
+      limit: snap.limit, showAll: !!snap.showAll, wrongRule: snap.wrongRule || 'spelling',
       matchMode: snap.matchMode, hintMode: snap.hintMode,
       startTime: snap.startTime, idx: snap.idx,
       questions: snap.questions.map(q=>({entry:q.entry, asked:q.asked, hint:q.hint, exts:q.exts||[], answer:q.answer || null}))
     };
-    $('wrongRule').value = snap.wrongRule || 'any';
+    $('wrongRule').value = snap.wrongRule || 'spelling';
     session._resumeBlank = snap.blank || [];
     fbPending = false;
     localStorage.removeItem(LS.pending);
