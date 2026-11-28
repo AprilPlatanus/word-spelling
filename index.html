@@ -286,14 +286,6 @@ tr:hover td{background:rgba(212,175,55,.05)}
 .rf-body{padding:2px 12px 12px;max-height:58vh;overflow:auto}
 .rf-body > table.wrong-table{margin:8px 0 4px}
 
-/* ---- 成绩卡最下方：重测本次错词 ---- */
-.retest-wrap{
-  margin-top:16px;padding-top:14px;border-top:1px dashed var(--line);
-  display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;
-}
-.retest-btn{width:100%;max-width:440px;padding:13px 18px;font-size:15px;border-radius:12px}
-.retest-tip{font-size:12px;line-height:1.5}
-
 /* ---- 测试页：当前词库状态条 ---- */
 .picked-bar{
   display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
@@ -6954,15 +6946,9 @@ function renderLastResult(){
   if (wrongItems.length) html += '</table>';
   html += '</div></details>';
   html += `<div class="form-row" style="margin-top:14px" id="resultActions">
-    <button class="btn ghost sm" id="exportBtn">⬇️ 导出本次成绩 CSV</button>
-    ${isRec?'':'<button class="btn ghost sm" id="redoBtn">再次测试</button>'}
-  </div>`;
-  // 成绩卡最下方：重测本次错词（只抽本次答错的词，沿用测试页当前设置重新开考）
-  html += `<div class="retest-wrap">
-    <button class="btn retest-btn" id="retestWrongBtn"${wrongItems.length?'':' disabled'}>🔁 重测本次错词${wrongItems.length?`（${wrongItems.length} 个）`:''}</button>
-    <div class="muted retest-tip">${wrongItems.length
-      ? `只抽本次答错的 ${wrongItems.length} 个词重新开考，规则沿用「② 测试」页当前设置`
-      : '🎉 本次全部答对，没有需要重测的错词'}</div>
+    <button class="btn" id="retestWrongBtn"${wrongItems.length?'':' disabled'}>🔁 重测本次错词（${wrongItems.length}）</button>
+    <button class="btn ghost" id="exportBtn">⬇️ 导出本次成绩 CSV</button>
+    ${isRec?'':'<button class="btn ghost" id="redoBtn">再次测试</button>'}
   </div></div>`;
   $('lastResult').innerHTML = html;
 
