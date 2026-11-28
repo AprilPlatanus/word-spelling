@@ -286,6 +286,14 @@ tr:hover td{background:rgba(212,175,55,.05)}
 .rf-body{padding:2px 12px 12px;max-height:58vh;overflow:auto}
 .rf-body > table.wrong-table{margin:8px 0 4px}
 
+/* ---- 成绩卡最下方：重测本次错词 ---- */
+.retest-wrap{
+  margin-top:16px;padding-top:14px;border-top:1px dashed var(--line);
+  display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;
+}
+.retest-btn{width:100%;max-width:440px;padding:13px 18px;font-size:15px;border-radius:12px}
+.retest-tip{font-size:12px;line-height:1.5}
+
 /* ---- 测试页：当前词库状态条 ---- */
 .picked-bar{
   display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
@@ -6889,11 +6897,12 @@ function renderLastResult(){
   const correctCount = items.filter(i=>!i.isWrong).length;
   const wrongItems = items.filter(i=>i.isWrong);
   const pct = items.length ? Math.round(correctCount/items.length*100) : 0;
-  const lb = isRec ? g.rec.libName : session.libName;
+  const lb = isRec ? ((g.rec && g.rec.libName) || '') : (session ? session.libName : '');
   // 时间口径：开始时间 / 结束时间 / 总用时（历史记录用记录里的，刚交卷的用本次 session）
+  const st = (session && session.startTime) || Date.now();
   const tm = isRec
     ? recTimes(g.rec)
-    : { start: session.startTime || Date.now(), end: Date.now(), dur: Math.round((Date.now()-(session.startTime||Date.now()))/1000) };
+    : { start: st, end: Date.now(), dur: Math.max(0, Math.round((Date.now()-st)/1000)) };
   const dur = tm.dur;
 
   let html = `<div class="card">
@@ -6944,23 +6953,57 @@ function renderLastResult(){
   if (wrongItems.length) html += '</table>';
   html += '</div></details>';
   html += `<div class="form-row" style="margin-top:14px" id="resultActions">
-    ${isRec?'':`<button class="btn sm" id="retestWrongBtn">🔁 重测错词（${wrongItems.length}）</button>`}
     <button class="btn ghost sm" id="exportBtn">⬇️ 导出本次成绩 CSV</button>
     ${isRec?'':'<button class="btn ghost sm" id="redoBtn">再次测试</button>'}
+  </div>`;
+  // 成绩卡最下方：重测本次错词（只抽本次答错的词，沿用测试页当前设置重新开考）
+  html += `<div class="retest-wrap">
+    <button class="btn retest-btn" id="retestWrongBtn"${wrongItems.length?'':' disabled'}>🔁 重测本次错词${wrongItems.length?`（${wrongItems.length} 个）`:''}</button>
+    <div class="muted retest-tip">${wrongItems.length
+      ? `只抽本次答错的 ${wrongItems.length} 个词重新开考，规则沿用「② 测试」页当前设置`
+      : '🎉 本次全部答对，没有需要重测的错词'}</div>
   </div></div>`;
   $('lastResult').innerHTML = html;
 
-  if (wrongItems.length && !isRec){
-    $('retestWrongBtn').onclick = () => {
-      const wrongEntries = wrongItems.map(it=>it.q.entry);
-      const fakeLib = {name: '错词重测', entries: wrongEntries};
-      session = makeSession(fakeLib, wrongEntries.length, 'auto', null, 'loose');
-      session.student = ''; session.libName = fakeLib.name;
-      openExam();
-    };
+  if (wrongItems.length){
+    $('retestWrongBtn').onclick = () => startRetestWrong(wrongItems);
   }
   $('exportBtn').onclick = () => exportCSV(items, lb, tm);
   if ($('redoBtn')) $('redoBtn').onclick = () => { grading = null; switchTab('test'); };
+}
+
+/* 重测本次错词：只用答错的词重新组卷；题面释义沿用原题，提示字母/判错规则等跟随测试页当前设置 */
+function startRetestWrong(wrongItems){
+  if (!wrongItems || !wrongItems.length) return;
+  const hintMode = $('hintMode').value;
+  const matchMode = $('matchMode').value;
+  const timeLimit = parseInt($('timeLimit').value, 10) || 0;
+  const extEnabled = !!$('extToggle').checked;
+  const entries = wrongItems.map(it=>it.q.entry).filter(e=>e && e.word);
+  if (!entries.length){ alert('没有可重测的单词。'); return; }
+  const qs = wrongItems.map(it=>{
+    const src = it.q;
+    const oldExts = (src.exts || []).map(e=>({label:e.label, word:e.word}));
+    return {
+      entry: src.entry,
+      asked: src.asked || (src.entry.senses && src.entry.senses[0]) || {pos:'', meaning:''},
+      hint: buildHint(src.entry.word, hintMode, null),
+      exts: oldExts.length ? oldExts : (extEnabled ? buildExtWords(src.entry, entries) : []),
+      answer: null
+    };
+  });
+  localStorage.removeItem(LS.pending);   // 重测算新的一次测试，作废旧进度
+  session = {
+    questions: qs, idx: 0, startTime: Date.now(),
+    hintMode, fixedN: null, matchMode, extEnabled,
+    limit: timeLimit,
+    showAll: $('senseShow').value === 'all',
+    wrongRule: $('wrongRule').value,
+    student: '',
+    libName: `本次错词重测（${qs.length} 词）`
+  };
+  fbPending = false;
+  openExam();
 }
 
 function renderWrongBook(){
