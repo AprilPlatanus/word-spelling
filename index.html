@@ -661,7 +661,7 @@ footer code{color:var(--gold2)}
 </main>
 
 <footer>
-  📌 <b>使用流程</b>：① 在「① 词库」页选词库——内置词库挑一本、填起止序号后点「载入词库」，或自建词库点「使用」→ ② 在「② 测试」页设置抽词数与答题规则、点「开始测试」→ ③ 全屏答题 → ④ 交卷后自动批改并跳到结果页，错词按测试次数归入错词本，可一键导出 CSV，也可一键导入为错词库做二次测试。<br>
+  📌 <b>使用流程</b>：① 在「① 词库」页选词库——内置词库挑一本、填起止序号后点「载入词库」，或自建词库点「使用」→ ② 在「② 测试」页设置抽词数与答题规则、点「开始测试」→ ③ 全屏答题 → ④ 交卷后自动批改并跳到结果页，错词按测试次数归入错词本；成绩卡和错词本每次记录都有「🔁 重测本次错词」，点一下只重考那次的错词，也可一键导出 CSV。<br>
   💾 所有数据保存在 <code>本机浏览器 localStorage</code>，不会上传；换浏览器或清除浏览器数据会丢失，请定期导出 CSV 备份。
 </footer>
 
@@ -6877,7 +6877,8 @@ function renderResult(){
 function buildGradingFromRecord(rec){
   return {rec, items: rec.items.map(it=>({
     q:{entry:{word:it.word, adv: advOf(it.word, it.entryAdv),
-              senses:(it.entrySenses && it.entrySenses.length) ? it.entrySenses : [it.asked, ...it.senses.map(s=>({pos:s.pos,meaning:s.meaning}))]}, asked:it.asked, hint:it.hint, answer:it.answer},
+              senses:(it.entrySenses && it.entrySenses.length) ? it.entrySenses : [it.asked, ...it.senses.map(s=>({pos:s.pos,meaning:s.meaning}))]}, asked:it.asked, hint:it.hint, answer:it.answer,
+       exts:(it.exts||[]).map(e=>({label:e.label, word:e.word}))},
     g:{spellingOk:it.spellingOk, senseResults:it.senses.map(s=>({sense:{pos:s.pos,meaning:s.meaning}, ok:s.ok})),
        extResults:(it.exts||[]).map(e=>({label:e.label, word:e.word, ok:e.ok})),
        correct: it.spellingOk && it.senses.every(s=>s.ok) && (it.exts||[]).every(e=>e.ok)},
@@ -7006,6 +7007,15 @@ function startRetestWrong(wrongItems){
   openExam();
 }
 
+/* 错词本每条记录里的「重测本次错词」：直接重测该次记录的错词（与成绩卡按钮同一套逻辑） */
+function retestRecordWrong(recIdx){
+  const rec = records[recIdx];
+  if (!rec){ alert('找不到该次测试记录。'); return; }
+  const items = buildGradingFromRecord(rec).items.filter(it=>it.isWrong);
+  if (!items.length){ alert('该次测试没有错词，无需重测。'); return; }
+  startRetestWrong(items);
+}
+
 function renderWrongBook(){
   const box = $('wrongBook');
   if (!records.length){ box.innerHTML = '<div class="empty">暂无错词记录。测试交卷后，错词会自动归档到这里。</div>'; return; }
@@ -7038,7 +7048,7 @@ function renderWrongBook(){
           <span class="wt-time">🕐 开始 <b>${fmtDT(t.start)}</b> → 结束 <b>${fmtDT(t.end)}</b> · 总用时 <b class="gold-text">${fmtDur(t.dur)}</b></span>
         </span>
         <span class="wt-acts">
-          <button class="btn sm" onclick="event.stopPropagation();importWrongToLib(${run.idx})">📥 导入本次错词到词库</button>
+          <button class="btn sm" onclick="event.stopPropagation();retestRecordWrong(${run.idx})">🔁 重测本次错词</button>
           <button class="btn ghost sm" onclick="event.stopPropagation();exportWrongCSVOnce(${run.idx})">⬇️ 导出本次错词 CSV</button>
           <button class="btn danger sm" onclick="event.stopPropagation();delOneRecord(${run.idx})">删除本次记录</button>
         </span>
