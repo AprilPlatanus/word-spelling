@@ -269,6 +269,14 @@ tr:hover td{background:rgba(212,175,55,.05)}
 .wt-time b.gold-text{color:var(--gold2)}
 .wrun > table.wrong-table{margin:2px 0 12px}
 
+/* ---- 错词本：按词库分类汇总（错误频率条） ---- */
+.freq-cell{font-variant-numeric:tabular-nums}
+.freq-n{font-weight:800;color:var(--bad);font-size:13.5px}
+.freq-of{font-size:11px;color:var(--text2)}
+.freq-bar{height:4px;border-radius:2px;background:var(--line);margin-top:4px;min-width:46px;overflow:hidden}
+.freq-bar > i{display:block;height:100%;border-radius:2px;background:linear-gradient(90deg,var(--gold),var(--bad))}
+.wb-empty-pad{padding:2px 0 4px}
+
 /* ---- 结果页：本次答题明细 / 错词（可折叠） ---- */
 .res-fold{margin-top:2px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);overflow:hidden}
 .res-fold > summary{
@@ -649,11 +657,15 @@ footer code{color:var(--gold2)}
       <h2>错词本（按测试次数归档 · 点击每条展开）</h2>
       <div id="wrongBook"></div>
     </div>
+    <div class="card">
+      <h2>错词本（按词库分类汇总 · 按错误频率排列）</h2>
+      <div id="wrongBookByBook"></div>
+    </div>
   </section>
 </main>
 
 <footer>
-  📌 <b>使用流程</b>：① 在「① 词库」页选词库——内置词库挑一本、填起止序号后点「载入词库」，或自建词库点「使用」→ ② 在「② 测试」页设置抽词数与答题规则、点「开始测试」→ ③ 全屏答题 → ④ 交卷后自动批改并跳到结果页，错词按测试次数归入错词本；成绩卡和错词本每次记录都有「🔁 重测本次错词」，点一下只重考那次的错词，也可一键导出 CSV。<br>
+  📌 <b>使用流程</b>：① 在「① 词库」页选词库——内置词库挑一本、填起止序号后点「载入词库」，或自建词库点「使用」→ ② 在「② 测试」页设置抽词数与答题规则、点「开始测试」→ ③ 全屏答题 → ④ 交卷后自动批改并跳到结果页，错词按测试次数归入错词本，同时按内置词库分类汇总（如「初中词汇错词本」，按错误次数排列，可整本重测或导出）；成绩卡和错词本每次记录都有「🔁 重测本次错词」，点一下只重考那次的错词，也可一键导出 CSV。<br>
   💾 所有数据保存在 <code>本机浏览器 localStorage</code>，不会上传；换浏览器或清除浏览器数据会丢失，请定期导出 CSV 备份。
 </footer>
 
@@ -6513,7 +6525,7 @@ $('startBtn').onclick = async () => {
     const info = updateRangeInfo(false);
     const entries = getRangeEntries(info.name, info.from, info.to);
     if (!entries.length){ alert('所选范围没有单词，请检查起始/结束序号。'); return; }
-    lib = {name: `${info.name} 第${info.from}–${info.to}词`, entries};
+    lib = {name: `${info.name} 第${info.from}–${info.to}词`, entries, book: info.name};
   } else {
     const i = parseInt($('selLib').value,10);
     if (isNaN(i) || !libraries[i]){ alert('还没有可用的自建词库。请到「① 词库」页粘贴导入单词表，或直接使用内置词库。'); switchTab('lib'); return; }
@@ -6533,6 +6545,7 @@ $('startBtn').onclick = async () => {
   session = makeSession(lib, count, hintMode, null, matchMode, $('extToggle').checked);
   session.student = '';
   session.libName = lib.name;
+  session.book = lib.book || '';   // 内置词库名（自建词库为空），用于错词按书汇总
   session.limit = timeLimit;         // 每题限时（秒），0 = 不限时
   session.showAll = $('senseShow').value === 'all'; // 全部显示词性释义（只考拼写）
   session.wrongRule = $('wrongRule').value;         // 判错标准
@@ -6745,7 +6758,7 @@ function saveProgress(){
   if (!session) return;
   saveAnswer(); // 先保存当前题的输入
   const snap = {
-    student: session.student, libName: session.libName,
+    student: session.student, libName: session.libName, book: session.book || '',
     limit: session.limit, showAll: !!session.showAll, wrongRule: session.wrongRule || $('wrongRule').value,
     matchMode: session.matchMode, hintMode: session.hintMode,
     startTime: session.startTime, idx: session.idx,
@@ -6763,7 +6776,7 @@ function restoreProgress(){
     const snap = JSON.parse(raw);
     if (!snap.questions || !snap.questions.length) return false;
     session = {
-      student: snap.student || '', libName: snap.libName,
+      student: snap.student || '', libName: snap.libName, book: snap.book || '',
       limit: snap.limit, showAll: !!snap.showAll, wrongRule: snap.wrongRule || 'spelling',
       matchMode: snap.matchMode, hintMode: snap.hintMode,
       startTime: snap.startTime, idx: snap.idx,
@@ -6797,7 +6810,7 @@ function finishExam(silent){
   const startTime = session.startTime || endTime;
   const duration = Math.max(0, Math.round((endTime - startTime)/1000));   // 总用时（秒）
   records.push({
-    student: session.student, libName: session.libName,
+    student: session.student, libName: session.libName, book: recordBook(session),
     startTime, endTime, date: endTime, duration,                            // date 保留兼容旧代码/旧数据
     wrongRule: $('wrongRule').value,
     items: gradingItems.map((r,idx)=>{
@@ -6858,6 +6871,7 @@ function recTimes(rec){
 }
 function renderResult(){
   renderWrongBook();
+  renderWrongBookByBook();
   if (Array.isArray(grading)) grading = { items: grading };   // 兼容：批改结果数组 → 结果页结构
   if (!grading && records.length){
     // 默认展示最近一次记录
@@ -6891,6 +6905,8 @@ function renderLastResult(){
   const wrongItems = items.filter(i=>i.isWrong);
   const pct = items.length ? Math.round(correctCount/items.length*100) : 0;
   const lb = isRec ? ((g.rec && g.rec.libName) || '') : (session ? session.libName : '');
+  // 本次测试所属的内置词库（用于把重测记录的错词归回同一本书的汇总错词本）
+  const lbBook = isRec ? recordBook(g.rec) : ((session && session.book) || '');
   // 时间口径：开始时间 / 结束时间 / 总用时（历史记录用记录里的，刚交卷的用本次 session）
   const st = (session && session.startTime) || Date.now();
   const tm = isRec
@@ -6953,15 +6969,17 @@ function renderLastResult(){
   $('lastResult').innerHTML = html;
 
   if (wrongItems.length){
-    $('retestWrongBtn').onclick = () => startRetestWrong(wrongItems);
+    $('retestWrongBtn').onclick = () => startRetestWrong(wrongItems, lbBook);
   }
   $('exportBtn').onclick = () => exportCSV(items, lb, tm);
   if ($('redoBtn')) $('redoBtn').onclick = () => { grading = null; switchTab('test'); };
 }
 
-/* 重测本次错词：只用答错的词重新组卷；题面释义沿用原题，提示字母/判错规则等跟随测试页当前设置 */
-function startRetestWrong(wrongItems){
+/* 重测本次错词：只用答错的词重新组卷；题面释义沿用原题，提示字母/判错规则等跟随测试页当前设置
+   book：错词所属的内置词库名（可选），用于把重测产生的记录归回同一本词库的汇总错词本 */
+function startRetestWrong(wrongItems, book){
   if (!wrongItems || !wrongItems.length) return;
+  const bk = (book && BUILTIN_RAW[book]) ? book : '';
   const hintMode = $('hintMode').value;
   const matchMode = $('matchMode').value;
   const timeLimit = parseInt($('timeLimit').value, 10) || 0;
@@ -6987,7 +7005,8 @@ function startRetestWrong(wrongItems){
     showAll: $('senseShow').value === 'all',
     wrongRule: $('wrongRule').value,
     student: '',
-    libName: `本次错词重测（${qs.length} 词）`
+    book: bk,
+    libName: `${bk ? bk + ' 错词重测' : '本次错词重测'}（${qs.length} 词）`
   };
   fbPending = false;
   openExam();
@@ -6999,7 +7018,7 @@ function retestRecordWrong(recIdx){
   if (!rec){ alert('找不到该次测试记录。'); return; }
   const items = buildGradingFromRecord(rec).items.filter(it=>it.isWrong);
   if (!items.length){ alert('该次测试没有错词，无需重测。'); return; }
-  startRetestWrong(items);
+  startRetestWrong(items, recordBook(rec));
 }
 
 function renderWrongBook(){
@@ -7075,6 +7094,171 @@ function renderWrongBook(){
     renderResult();
   };
 }
+/* ---------- 错词本：按词库分类汇总（按错误频率排列） ---------- */
+/* 记录归属的内置词库名：新记录读 rec.book，旧记录用 libName 前缀反查；自建词库 / 无法归属的返回 '' */
+function recordBook(rec){
+  if (!rec) return '';
+  if (rec.book && BUILTIN_RAW[rec.book]) return rec.book;
+  const ln = String(rec.libName || '');
+  const hit = BUILTIN_BOOK_NAMES.find(n => ln.indexOf(n) === 0);
+  return hit || '';
+}
+function fmtShortDT(ts){
+  const s = fmtDT(ts);
+  return s.length >= 16 ? s.slice(5, 16) : s;   // 2026-11-28 15:32:10 → 11-28 15:32
+}
+/* 汇总：一本词库一个分组，单词按「错误次数 → 最近错误时间 → 字母序」排序 */
+function summarizeWrongByBook(){
+  const norm = w => String(w || '').trim().toLowerCase();
+  const pools = {};                 // key → { key, title, runs, wrongRuns, words: {...} }
+  const order = [];
+  const getPool = (key, title) => {
+    if (!pools[key]){ pools[key] = { key, title, runs: 0, wrongRuns: 0, map: {} }; order.push(key); }
+    return pools[key];
+  };
+  records.forEach(rec => {
+    const book = recordBook(rec);
+    const key = book || '__other__';
+    const pool = getPool(key, book || '自建词库 / 未归类');
+    pool.runs += 1;
+    let hasWrong = false;
+    const t = recTimes(rec);
+    (rec.items || []).forEach(it => {
+      const k = norm(it.word);
+      if (!k) return;
+      let w = pool.map[k];
+      if (!w){ w = pool.map[k] = { word: it.word, count: 0, asked: 0, lastAt: 0, sample: it }; }
+      w.asked += 1;
+      if (it.wrong){
+        hasWrong = true;
+        w.count += 1;
+        const at = t.end || 0;
+        if (at >= w.lastAt){ w.lastAt = at; w.sample = it; }
+      }
+    });
+    if (hasWrong) pool.wrongRuns += 1;
+  });
+  // 内置词库保持词汇书顺序，自建 / 未归类排最后
+  const rank = k => (k === '__other__' ? 999 : BUILTIN_BOOK_NAMES.indexOf(k));
+  const out = [];
+  order.sort((a, b) => rank(a) - rank(b)).forEach(key => {
+    const pool = pools[key];
+    const words = Object.keys(pool.map).map(k => pool.map[k]).filter(w => w.count > 0);
+    if (!words.length) return;
+    words.sort((a, b) => (b.count - a.count) || (b.lastAt - a.lastAt) || a.word.localeCompare(b.word));
+    const total = words.reduce((s, w) => s + w.count, 0);
+    out.push({
+      key, title: pool.title, words, total,
+      runs: pool.runs, wrongRuns: pool.wrongRuns,
+      lastAt: words.reduce((s, w) => Math.max(s, w.lastAt || 0), 0)
+    });
+  });
+  return out;
+}
+/* 渲染「按词库分类汇总」错词本 */
+function renderWrongBookByBook(){
+  const box = $('wrongBookByBook');
+  if (!box) return;
+  const groups = summarizeWrongByBook();
+  if (!groups.length){
+    box.innerHTML = '<div class="empty">暂无错词。测试交卷后，这里会按词库分类汇总你的错词，并按错误次数排列。</div>';
+    return;
+  }
+  const uniq = groups.reduce((s, g) => s + g.words.length, 0);
+  const total = groups.reduce((s, g) => s + g.total, 0);
+  let html = `<div class="form-row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+    <span class="muted" style="font-size:12px">共 <b class="gold-text">${groups.length}</b> 本词库有错词 · 去重错词 <b class="gold-text">${uniq}</b> 个 · 累计错误 <b class="bad">${total}</b> 次 · 按错误次数从高到低排列</span>
+    <span class="form-row">
+      <button class="btn ghost sm" id="wbkToggleAll">⤵ 全部展开</button>
+    </span>
+  </div>`;
+
+  groups.forEach(g => {
+    const max = g.words[0] ? g.words[0].count : 1;
+    const top = g.words[0] || { word: '', count: 0 };
+    html += `<details class="wrun wbook" data-book="${esc(g.key)}">
+      <summary>
+        <span class="wt-title">
+          <span class="wt-main"><i class="wt-arrow">▶</i><b class="gold-text">${esc(g.title)}错词本</b>
+            <span class="muted">· 错词 <b class="bad">${g.words.length}</b> 个 · 累计错误 <b class="bad">${g.total}</b> 次 · 涉及 <b>${g.wrongRuns}</b>/${g.runs} 次测试</span>
+          </span>
+          <span class="wt-time">📊 错得最多：<b>${esc(top.word)}</b>（<b class="gold-text">${top.count}</b> 次） · 最近错误 <b>${g.lastAt ? fmtDT(g.lastAt) : '—'}</b></span>
+        </span>
+        <span class="wt-acts">
+          <button class="btn sm" data-act="retest">🔁 重测本书错词</button>
+          <button class="btn ghost sm" data-act="export">⬇️ 导出本书错词 CSV</button>
+        </span>
+      </summary>
+      <table class="wrong-table"><tr><th style="width:38px">#</th><th>单词</th><th style="width:96px">错误 / 被考</th><th>词性释义（基础 + 拔高）</th><th style="width:92px">最近错误</th></tr>`;
+    g.words.forEach((w, i) => {
+      const pct = Math.max(6, Math.round(w.count / max * 100));
+      html += `<tr>
+        <td class="muted">${i + 1}</td>
+        <td><b>${esc(w.word)}</b></td>
+        <td class="freq-cell"><span class="freq-n">${w.count}</span><span class="freq-of"> / ${w.asked} 次</span>
+          <div class="freq-bar"><i style="width:${pct}%"></i></div></td>
+        <td>${sensesCellHTML(w.sample, '；')}</td>
+        <td class="muted" style="white-space:nowrap">${w.lastAt ? esc(fmtShortDT(w.lastAt)) : '—'}</td>
+      </tr>`;
+    });
+    html += '</table></details>';
+  });
+  box.innerHTML = html;
+
+  // 每组的两个按钮（用 data-act 绑定，避免把词库名拼进内联 onclick）
+  box.querySelectorAll('details.wbook').forEach(el => {
+    const key = el.dataset.book;
+    el.querySelectorAll('[data-act]').forEach(btn => {
+      btn.addEventListener('click', ev => {
+        ev.stopPropagation();            // 别让点击被 summary 吞掉并连带切换折叠
+        if (btn.dataset.act === 'retest') retestBookWrong(key);
+        else exportWrongCSVByBook(key);
+      });
+    });
+  });
+
+  // 全部展开 / 全部收起
+  const elS = [...box.querySelectorAll('details.wbook')];
+  const tgl = $('wbkToggleAll');
+  const sync = () => { if (tgl) tgl.textContent = (elS.length && elS.every(el => el.open)) ? '⤴ 全部收起' : '⤵ 全部展开'; };
+  if (tgl) tgl.onclick = () => { const allOpen = elS.every(el => el.open); elS.forEach(el => { el.open = !allOpen; }); sync(); };
+  elS.forEach(el => el.addEventListener('toggle', sync));
+  sync();
+}
+/* 把一条记录中的错词 item 还原成可重测的题目结构 */
+function recordItemToQ(it){
+  const senses = fullSenses(it);
+  const entry = { word: it.word, senses: senses.length ? senses : [{ pos: '', meaning: '' }] };
+  const adv = advOf(it.word, it.entryAdv);
+  if (adv) entry.adv = adv;
+  return {
+    entry,
+    asked: it.asked || entry.senses[0] || { pos: '', meaning: '' },
+    hint: it.hint || '',
+    exts: (it.exts || []).map(e => ({ label: e.label, word: e.word })),
+    answer: null
+  };
+}
+/* 重测某一本词库的全部错词（去重，按错误频率从高到低出题） */
+function retestBookWrong(key){
+  const g = summarizeWrongByBook().find(x => x.key === key);
+  if (!g || !g.words.length){ alert('该词库没有错词可重测。'); return; }
+  const items = g.words.map(w => ({ q: recordItemToQ(w.sample), isWrong: true }));
+  startRetestWrong(items, key === '__other__' ? '' : key);
+}
+/* 导出某一本词库的错词汇总 CSV（按错误次数排列） */
+function exportWrongCSVByBook(key){
+  const g = summarizeWrongByBook().find(x => x.key === key);
+  if (!g || !g.words.length){ alert('该词库没有错词可导出。'); return; }
+  const rows = [['排名','单词','错误次数','被考次数','错误率','词性释义（基础）','拔高释义','最近错误时间','词库']];
+  g.words.forEach((w, i) => {
+    const rate = w.asked ? Math.round(w.count / w.asked * 100) + '%' : '—';
+    rows.push([i + 1, w.word, w.count, w.asked, rate, sensesText(w.sample, '；'),
+      advOf(w.word, w.sample.entryAdv) || '—', w.lastAt ? fmtDT(w.lastAt) : '—', g.title]);
+  });
+  downloadCSV(`错词本_${g.title}_按错误频率_${new Date().toISOString().slice(0,10)}.csv`, rows);
+}
+
 /* 删除某一次测试的记录（按测试次数归档后使用） */
 function delOneRecord(recIdx){
   const r = records[recIdx];
