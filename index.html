@@ -347,6 +347,27 @@ footer code{color:var(--gold2)}
 .exam-tip{margin-top:12px;text-align:center;font-size:12.5px;color:var(--text2);opacity:.85}
 .exam-tip b{color:var(--gold2);background:rgba(212,175,55,.12);border-radius:5px;padding:1px 7px;font-family:Georgia,serif}
 
+/* ---- 暂停遮罩（暂停时完全挡住题目，只留「继续答题」） ---- */
+.pause-mask{
+  position:absolute;inset:0;z-index:30;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--bg);   /* 不透明：暂停时题目完全不可见（不能加 opacity，否则卡片也会变透明） */
+}
+.pause-mask.hidden{display:none}
+.pause-card{
+  text-align:center;max-width:460px;padding:34px 30px;
+  background:var(--panel);border:1px solid var(--gold);border-radius:18px;
+  box-shadow:var(--shadow);
+}
+.pause-icon{font-size:48px;line-height:1;margin-bottom:12px}
+.pause-card h3{font-size:21px;letter-spacing:2px;color:var(--gold2);margin-bottom:14px}
+.pause-meta{font-size:13px;color:var(--text2);line-height:2;margin-bottom:22px}
+.pause-meta b{color:var(--gold2)}
+.pause-card .btn{min-width:210px}
+.pause-card .btn.ghost{border-color:var(--gold-deep);color:var(--text2)}
+.pause-card .btn.ghost:hover{border-color:var(--gold);color:var(--gold2)}
+.pause-tip{margin-top:14px;font-size:12px;line-height:1.75;color:var(--text2);opacity:.9}
+
 /* ---- 结果页：开始 / 结束 / 总用时 ---- */
 .time-bar{
   display:flex;gap:6px 18px;flex-wrap:wrap;align-items:center;
@@ -676,7 +697,7 @@ footer code{color:var(--gold2)}
       <span class="info" id="exStudent"></span>
       <span class="info" id="exProgress"></span>
       <span class="info" id="exTimer" title="每题限时"></span>
-      <button class="btn ghost sm" id="saveBtn">💾 保存进度</button>
+      <button class="btn ghost sm" id="saveBtn" title="暂停作答（进度自动保存，可稍后继续）">⏸ 暂停</button>
       <button class="btn ghost sm" id="quitBtn">退出测试</button>
     </div>
     <div class="progress-bar"><i id="exBar" style="width:0%"></i></div>
@@ -692,6 +713,17 @@ footer code{color:var(--gold2)}
       <button class="btn ghost danger" id="directSubmitBtn">📮 直接交卷</button>
       <button class="btn" id="nextBtn">下一题 →</button>
       <button class="btn danger" id="submitBtn" style="display:none">✅ 交卷</button>
+    </div>
+  </div>
+  <!-- 暂停遮罩：暂停时盖住整张答题卡，题目不可见、不可操作 -->
+  <div id="pauseMask" class="pause-mask hidden">
+    <div class="pause-card">
+      <div class="pause-icon">⏸</div>
+      <h3>测试已暂停</h3>
+      <div class="pause-meta" id="pauseMeta"></div>
+      <button class="btn" id="resumeBtn">▶ 继续答题</button>
+      <div><button class="btn ghost sm" id="pauseQuitBtn" style="margin-top:10px">退出测试（保留暂停进度）</button></div>
+      <div class="pause-tip">作答进度已自动保存。现在可以直接关闭页面，<br>下次打开会提示继续作答；继续后本题计时按剩余秒数接着走。</div>
     </div>
   </div>
 </div>
@@ -6569,10 +6601,14 @@ $('startBtn').onclick = async () => {
 let examTimer = null, timeLeft = 0;
 let blankChars = [];   // 补全字符数组：'' = 待填空位
 let fbPending = false; // 即时反馈等待「继续」状态
+let paused = false;    // 暂停状态：暂停时屏蔽作答、计时停止、题目被遮罩盖住
+let pauseLeft = 0;     // 暂停时刻本题剩余秒数（限时模式），继续时按此续跑
 function blankDisplay(arr){ return arr.map(c=>c===''?'_':c).join(''); }
 function openExam(){
   grading = null;
   stopTimer();
+  paused = false; pauseLeft = 0;
+  $('pauseMask').classList.add('hidden');
   $('examOverlay').classList.remove('hidden');
   $('exStudent').textContent = session.libName;
   renderQuestion();
@@ -6583,10 +6619,11 @@ function stopTimer(){
   $('exTimer').textContent = '';
   $('exTimer').classList.remove('warn');
 }
-function startTimer(){
+function startTimer(resumeLeft){
   stopTimer();
   if (!session.limit) return; // 不限时
-  timeLeft = session.limit;
+  // resumeLeft > 0 时从暂停处接着走（继续答题），否则本题重新计时
+  timeLeft = (resumeLeft != null && Number(resumeLeft) > 0) ? Number(resumeLeft) : session.limit;
   const tick = () => {
     $('exTimer').textContent = `⏱ ${timeLeft}s`;
     $('exTimer').classList.toggle('warn', timeLeft <= 3);
@@ -6666,7 +6703,10 @@ function renderQuestion(){
       ? '⌨️ 拼写框 Enter 移到释义框 · 释义框 Enter 直接下一题（Shift+Enter 换行分隔释义）'
       : '⌨️ 按 Enter 直接进入下一题';
   $('inSpell').focus();
-  startTimer();
+  // 从暂停快照恢复时，本题按快照里剩下的秒数续跑（只对恢复的第一题生效）
+  const resumeLeft = Number(session._resumeLeft) || 0;
+  session._resumeLeft = 0;
+  startTimer(resumeLeft);
 }
 function saveAnswer(){
   const q = session.questions[session.idx];
@@ -6722,6 +6762,7 @@ function hideFeedback(){
   $('submitBtn').textContent = '✅ 交卷';
 }
 $('nextBtn').onclick = () => {
+  if (paused) return;                 // 暂停中不响应
   if (fbPending){ // 反馈后：非最后一题 → 下一题；最后一题 → 直接查看成绩（修复回车无法提交）
     fbPending = false;
     if (session.idx === session.questions.length-1){ finishExam(true); return; }
@@ -6753,22 +6794,46 @@ $('nextBtn').onclick = () => {
     $('nextBtn').textContent = '继续 ▶';
   }
 };
-/* ---------- 保存 / 恢复进度 ---------- */
-function saveProgress(){
-  if (!session) return;
-  saveAnswer(); // 先保存当前题的输入
+/* ---------- 暂停 / 继续 ---------- */
+/* 暂停：落盘当前作答快照 + 遮住题目 + 停止计时（防止暂停时偷看或误操作） */
+function pauseExam(){
+  if (!session || paused) return;
+  saveAnswer();                 // 先保存当前题的输入
+  pauseLeft = Number(timeLeft) || 0;
+  stopTimer();
   const snap = {
     student: session.student, libName: session.libName, book: session.book || '',
     limit: session.limit, showAll: !!session.showAll, wrongRule: session.wrongRule || $('wrongRule').value,
     matchMode: session.matchMode, hintMode: session.hintMode,
-    startTime: session.startTime, idx: session.idx,
+    startTime: session.startTime, idx: session.idx, left: pauseLeft,
     questions: session.questions.map(q=>({entry:q.entry, asked:q.asked, hint:q.hint, exts:q.exts||[], answer:q.answer})),
     blank: blankChars.slice(),
-    savedAt: Date.now()
+    savedAt: Date.now(), pausedAt: Date.now()
   };
   localStorage.setItem(LS.pending, JSON.stringify(snap));
-  imeToast('✅ 进度已保存，下次打开可继续', true);
+  paused = true;
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  const answered = session.questions.filter(q=>{
+    const a = q.answer || {};
+    return String(a.spelling||'').trim() || String(a.other||'').trim();
+  }).length;
+  $('pauseMeta').innerHTML =
+    `当前第 <b>${session.idx+1}</b> / ${session.questions.length} 题 · 已作答 <b>${answered}</b> 题<br>` +
+    `暂停于 ${fmtDT(Date.now())} · ${session.limit ? `本题剩余 <b>${Math.max(0, pauseLeft)}s</b>` : '不限时'}`;
+  $('pauseMask').classList.remove('hidden');
 }
+/* 继续：解除锁定，本题按暂停时的剩余秒数接着计时 */
+function resumeExam(){
+  if (!paused) return;
+  const left = pauseLeft || 0;
+  paused = false; pauseLeft = 0;
+  $('pauseMask').classList.add('hidden');
+  localStorage.removeItem(LS.pending);   // 已回到实时作答，快照作废（再暂停会重新写一份）
+  startTimer(left);
+  setTimeout(()=>{ try{ $('inSpell').focus(); }catch(e){} }, 0);
+  imeToast('▶️ 已继续作答', true);
+}
+/* 从暂停快照恢复（刷新 / 重开页面后） */
 function restoreProgress(){
   const raw = localStorage.getItem(LS.pending);
   if (!raw) return false;
@@ -6784,22 +6849,28 @@ function restoreProgress(){
     };
     $('wrongRule').value = snap.wrongRule || 'spelling';
     session._resumeBlank = snap.blank || [];
+    session._resumeLeft = Number(snap.left) || 0;
     fbPending = false;
     localStorage.removeItem(LS.pending);
     return true;
   }catch(e){ return false; }
 }
-$('saveBtn').onclick = () => saveProgress();
-$('quitBtn').onclick = () => {
-  const hasSaved = !!localStorage.getItem(LS.pending);
-  const tip = hasSaved
-    ? '当前进度已保存，退出后下次打开页面可继续作答。确定退出？'
-    : '退出将丢弃本次答题进度（未保存），确定退出？';
+$('saveBtn').onclick = () => pauseExam();
+$('resumeBtn').onclick = () => resumeExam();
+/* 退出测试：暂停中退出会保留暂停快照，未暂停退出则放弃本次作答 */
+function quitExam(){
+  const tip = paused
+    ? '测试已暂停，作答进度已保存。退出后下次打开页面可继续作答。确定退出？'
+    : '退出将放弃本次未交卷的作答（可先点「⏸ 暂停」保存进度）。确定退出？';
   if (!confirm(tip)) return;
   stopTimer();
+  paused = false; pauseLeft = 0;
+  $('pauseMask').classList.add('hidden');
   $('examOverlay').classList.add('hidden');
   session = null;
-};
+}
+$('quitBtn').onclick = () => quitExam();
+$('pauseQuitBtn').onclick = () => quitExam();
 function finishExam(silent){
   stopTimer();
   saveAnswer();
@@ -6822,14 +6893,17 @@ function finishExam(silent){
     })
   });
   localStorage.setItem(LS.recs, JSON.stringify(records));
-  localStorage.removeItem(LS.pending); // 测试完成，清除已保存进度
+  localStorage.removeItem(LS.pending); // 测试完成，清除暂停快照
+  paused = false; pauseLeft = 0;
+  $('pauseMask').classList.add('hidden');
   $('examOverlay').classList.add('hidden');
   // 交卷后自动跳到「③ 结果与错词」页（grading 用 {items} 结构供结果页渲染）
   grading = { items: gradingItems };
   switchTab('result');
 }
-$('directSubmitBtn').onclick = () => finishExam(false);
+$('directSubmitBtn').onclick = () => { if (paused) return; finishExam(false); };
 $('submitBtn').onclick = () => {
+  if (paused) return;                 // 暂停中不响应
   if (fbPending){ // 已看过最后一题反馈 → 直接查看成绩
     fbPending = false;
     finishExam(true);
@@ -7575,6 +7649,7 @@ function toHalfWidth(s){
 // - 最后一题（任意模式）：回车直接提交/查看成绩，不再聚焦释义框（修复所有场景回车无法提交）
 function otherInputVisible(){ return $('inOther').offsetParent !== null; }
 $('inSpell').addEventListener('keydown', e=>{
+  if (paused) return;                                     // 暂停中屏蔽键盘
   if (e.key==='Enter'){
     e.preventDefault();
     if (fbPending){ $('nextBtn').click(); return; }      // 反馈中：回车即「继续」/「查看成绩」
@@ -7588,6 +7663,7 @@ $('inSpell').addEventListener('keydown', e=>{
 });
 // 扩展词输入框回车：依次跳到下一个扩展词 → 最后一个进释义框/下一题
 $('extWrap').addEventListener('keydown', e=>{
+  if (paused) return;                                     // 暂停中屏蔽键盘
   const inp = e.target;
   if (!inp || !inp.classList || !inp.classList.contains('ext-input') || e.key!=='Enter') return;
   e.preventDefault();
@@ -7599,6 +7675,7 @@ $('extWrap').addEventListener('keydown', e=>{
   else $('nextBtn').click();                               // 无释义框 → 下一题
 });
 $('inOther').addEventListener('keydown', e=>{
+  if (paused) return;                                     // 暂停中屏蔽键盘
   // 普通回车（非 Shift）：直接跳转下一题/交卷（反馈中由 nextBtn 内部继续处理）
   if (e.key==='Enter' && !e.shiftKey){
     e.preventDefault();
@@ -7616,14 +7693,15 @@ rebuildSegOptions();   // 依据已恢复的词汇书与范围生成分段快捷
 refreshSourceUI();     // 依据「词库来源」显示/隐藏范围选择区
 updateRangeInfo(false);
 
-// 恢复未完成的测试进度
+// 检测到上次暂停的测试 → 询问是否继续
 (function(){
   const raw = localStorage.getItem(LS.pending);
   if (!raw) return;
   try{
     const snap = JSON.parse(raw);
-    const saved = new Date(snap.savedAt).toLocaleString('zh-CN');
-    if (confirm(`检测到未完成的测试进度（${snap.libName || '未命名词库'} · 保存于 ${saved}），是否继续作答？\n\n点「确定」继续，点「取消」放弃该进度。`)){
+    const when = new Date(snap.pausedAt || snap.savedAt || Date.now()).toLocaleString('zh-CN');
+    const at = (Number(snap.idx) || 0) + 1;
+    if (confirm(`检测到上次暂停的测试（${snap.libName || '未命名词库'} · 停在第 ${at} 题 · 暂停于 ${when}），是否继续作答？\n\n点「确定」继续作答，点「取消」放弃该进度。`)){
       if (restoreProgress()){
         switchTab('test');
         openExam();
