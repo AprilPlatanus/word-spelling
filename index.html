@@ -618,17 +618,11 @@ footer code{color:var(--gold2)}
         <div>
           <label>每题答题限时</label>
           <select id="timeLimit">
-            <option value="0">不限时</option>
-            <option value="1">1 秒</option>
-            <option value="2">2 秒</option>
-            <option value="3">3 秒</option>
-            <option value="4">4 秒</option>
             <option value="5">5 秒</option>
-            <option value="6">6 秒</option>
-            <option value="7">7 秒</option>
-            <option value="8">8 秒</option>
-            <option value="9">9 秒</option>
             <option value="10">10 秒</option>
+            <option value="15">15 秒</option>
+            <option value="20">20 秒</option>
+            <option value="0" selected>不限时</option>
           </select>
         </div>
         <div>
@@ -6507,7 +6501,7 @@ applyBuiltinOpen();
 
 /* ---------- 测试设置记忆 ---------- */
 /* 设置默认值版本：改动页面默认答题规则时 +1，浏览器里的旧缓存会自动作废（词库书 / 范围仍保留） */
-const SETTINGS_VER = 2;
+const SETTINGS_VER = 3;
 
 function saveSettings(){
   localStorage.setItem(LS.settings, JSON.stringify({
@@ -6539,7 +6533,10 @@ function loadSettings(){
       if (s.hintMode) $('hintMode').value = s.hintMode;
       if (s.matchMode) $('matchMode').value = s.matchMode;
       if (s.wrongRule) $('wrongRule').value = s.wrongRule;
-      if (s.timeLimit !== undefined) $('timeLimit').value = String(s.timeLimit);
+      if (s.timeLimit !== undefined){
+        const tl = $('timeLimit'), v = String(s.timeLimit);
+        if ([].some.call(tl.options, o => o.value === v)) tl.value = v;
+      }
       if (s.senseShow) $('senseShow').value = s.senseShow;
       if (s.extEnabled !== undefined) $('extToggle').checked = !!s.extEnabled;
     }
