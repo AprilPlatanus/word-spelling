@@ -367,6 +367,12 @@ footer code{color:var(--gold2)}
 .pause-card .btn.ghost{border-color:var(--gold-deep);color:var(--text2)}
 .pause-card .btn.ghost:hover{border-color:var(--gold);color:var(--gold2)}
 .pause-tip{margin-top:14px;font-size:12px;line-height:1.75;color:var(--text2);opacity:.9}
+/* ---- 切屏警告遮罩（复用暂停遮罩的铺满布局，配色换成警示色） ---- */
+.cheat-card{border-color:var(--bad)}
+.cheat-card h3{color:var(--bad)}
+.cheat-card .pause-meta b{color:var(--bad)}
+.cheat-card .pause-tip b{color:var(--bad)}
+.cheat-count{font-family:Georgia,serif;font-size:34px;letter-spacing:1px;color:var(--bad);line-height:1.2;margin-bottom:6px}
 
 /* ---- 结果页：开始 / 结束 / 总用时 ---- */
 .time-bar{
@@ -655,7 +661,11 @@ footer code{color:var(--gold2)}
         <b>扩展词规则</b>：名词 → 动词/形容词/副词/复数；动词 → 名词/形容词/副词/过去式/过去分词/现在分词/三单；
         形容词 → 名词/动词/副词；副词 → 名词/动词/形容词；其他词性无扩展。扩展词的正确拼写由系统自动判定：
         变形形式（过去式/分词/复数等）按规则 + 常用不规则表生成；<b>词性转换形式从在线词典自动匹配校验</b>
-        （联网查询该派生词是否真实存在且为目标词性，需联网；网络异常时自动回退为规则结果，不影响测试）。
+        （联网查询该派生词是否真实存在且为目标词性，需联网；网络异常时自动回退为规则结果，不影响测试）。<br>
+        <b>防作弊规则</b>：点「开始测试」后自动进入<b>全屏</b>。答题中<b>切到其他标签页 / 其他窗口 / 退出全屏</b>
+        都会被记一次切屏并<b>暂停本题计时</b>，弹窗提示后点「回到答题」继续；<b>累计 4 次自动交卷</b>。
+        切屏次数会显示在交卷后的成绩卡上（🖥 切屏 N 次），并写入导出的 CSV。
+        <span class="muted">（浏览器无法阻止系统级的 ⌘+Tab / Alt+Tab，只能检测并记录）</span>
         </div>
       </details>
       <div class="form-row" style="margin-top:12px">
@@ -680,7 +690,7 @@ footer code{color:var(--gold2)}
 </main>
 
 <footer>
-  📌 <b>使用流程</b>：① 在「① 词库」页选词库——内置词库挑一本、填起止序号后点「载入词库」，或自建词库点「使用」→ ② 在「② 测试」页设置抽词数与答题规则、点「开始测试」→ ③ 全屏答题 → ④ 交卷后自动批改并跳到结果页，错词按测试次数归入错词本，同时按内置词库分类汇总（如「初中词汇错词本」，按错误次数排列，可整本重测或导出）；成绩卡和错词本每次记录都有「🔁 重测本次错词」，点一下只重考那次的错词，也可一键导出 CSV。<br>
+  📌 <b>使用流程</b>：① 在「① 词库」页选词库——内置词库挑一本、填起止序号后点「载入词库」，或自建词库点「使用」→ ② 在「② 测试」页设置抽词数与答题规则、点「开始测试」→ ③ 全屏答题（切屏 / 退出全屏会被记录并停表，累计 4 次自动交卷）→ ④ 交卷后自动批改并跳到结果页，错词按测试次数归入错词本，同时按内置词库分类汇总（如「初中词汇错词本」，按错误次数排列，可整本重测或导出）；成绩卡和错词本每次记录都有「🔁 重测本次错词」，点一下只重考那次的错词，也可一键导出 CSV。<br>
   💾 所有数据保存在 <code>本机浏览器 localStorage</code>，不会上传；换浏览器或清除浏览器数据会丢失，请定期导出 CSV 备份。
 </footer>
 
@@ -718,6 +728,16 @@ footer code{color:var(--gold2)}
       <button class="btn" id="resumeBtn">▶ 继续答题</button>
       <div><button class="btn ghost sm" id="pauseQuitBtn" style="margin-top:10px">退出测试（保留暂停进度）</button></div>
       <div class="pause-tip">作答进度已自动保存。现在可以直接关闭页面，<br>下次打开会提示继续作答；继续后本题计时按剩余秒数接着走。</div>
+    </div>
+  </div>
+  <!-- 切屏警告遮罩：检测到切屏/退出全屏时盖住题目并停表 -->
+  <div id="cheatMask" class="pause-mask hidden">
+    <div class="pause-card cheat-card">
+      <div class="pause-icon" id="cheatIcon">⚠️</div>
+      <h3 id="cheatTitle">检测到切屏</h3>
+      <div class="pause-meta" id="cheatMeta"></div>
+      <button class="btn" id="cheatBackBtn">↩ 回到答题</button>
+      <div class="pause-tip" id="cheatTip"></div>
     </div>
   </div>
 </div>
@@ -6548,16 +6568,17 @@ function loadSettings(){
 }
 
 $('startBtn').onclick = async () => {
+  ensureFullscreen();   // 必须在用户点按的同一帧里请求全屏（后面有 await，手势会失效）
   // ① 取词池：内置词汇书按序号范围切，或自建词库整本
   let lib;
   if (builtinMode()){
     const info = updateRangeInfo(false);
     const entries = getRangeEntries(info.name, info.from, info.to);
-    if (!entries.length){ alert('所选范围没有单词，请检查起始/结束序号。'); return; }
+    if (!entries.length){ exitFullscreen(); alert('所选范围没有单词，请检查起始/结束序号。'); return; }
     lib = {name: `${info.name} 第${info.from}–${info.to}词`, entries, book: info.name};
   } else {
     const i = parseInt($('selLib').value,10);
-    if (isNaN(i) || !libraries[i]){ alert('还没有可用的自建词库。请到「① 词库」页粘贴导入单词表，或直接使用内置词库。'); switchTab('lib'); return; }
+    if (isNaN(i) || !libraries[i]){ exitFullscreen(); alert('还没有可用的自建词库。请到「① 词库」页粘贴导入单词表，或直接使用内置词库。'); switchTab('lib'); return; }
     lib = libraries[i];
   }
   // ② 抽取数量：勾选「全部」则抽满整个词池
@@ -6605,7 +6626,11 @@ function openExam(){
   grading = null;
   stopTimer();
   paused = false; pauseLeft = 0;
+  switchCount = Number((session && session._resumeSwitch) || 0);
+  if (session) session._resumeSwitch = 0;
+  switchAway = false; cheatAlerting = false;   // 每场测试重新计切屏（暂停恢复的沿用快照里的次数）
   $('pauseMask').classList.add('hidden');
+  $('cheatMask').classList.add('hidden');
   $('examOverlay').classList.remove('hidden');
   $('exStudent').textContent = session.libName;
   renderQuestion();
@@ -6759,7 +6784,7 @@ function hideFeedback(){
   $('submitBtn').textContent = '✅ 交卷';
 }
 $('nextBtn').onclick = () => {
-  if (paused) return;                 // 暂停中不响应
+  if (locked()) return;               // 暂停 / 切屏警告中不响应
   if (fbPending){ // 反馈后：非最后一题 → 下一题；最后一题 → 直接查看成绩（修复回车无法提交）
     fbPending = false;
     if (session.idx === session.questions.length-1){ finishExam(true); return; }
@@ -6803,6 +6828,7 @@ function pauseExam(){
     limit: session.limit, showAll: !!session.showAll, wrongRule: session.wrongRule || $('wrongRule').value,
     matchMode: session.matchMode, hintMode: session.hintMode,
     startTime: session.startTime, idx: session.idx, left: pauseLeft,
+    switchCount: switchCount,
     questions: session.questions.map(q=>({entry:q.entry, asked:q.asked, hint:q.hint, exts:q.exts||[], answer:q.answer})),
     blank: blankChars.slice(),
     savedAt: Date.now(), pausedAt: Date.now()
@@ -6847,6 +6873,7 @@ function restoreProgress(){
     $('wrongRule').value = snap.wrongRule || 'spelling';
     session._resumeBlank = snap.blank || [];
     session._resumeLeft = Number(snap.left) || 0;
+    session._resumeSwitch = Number(snap.switchCount) || 0;   // 恢复上次累计的切屏次数（openExam 里读走）
     fbPending = false;
     localStorage.removeItem(LS.pending);
     return true;
@@ -6859,27 +6886,132 @@ function quitExam(){
   const tip = paused
     ? '测试已暂停，作答进度已保存。退出后下次打开页面可继续作答。确定退出？'
     : '退出将放弃本次未交卷的作答（可先点「⏸ 暂停」保存进度）。确定退出？';
-  if (!confirm(tip)) return;
+  if (!confirmBox(tip)) return;
   stopTimer();
   paused = false; pauseLeft = 0;
+  cheatAlerting = false; switchAway = false; switchCount = 0;
   $('pauseMask').classList.add('hidden');
+  $('cheatMask').classList.add('hidden');
   $('examOverlay').classList.add('hidden');
+  exitFullscreen();
   session = null;
 }
 $('quitBtn').onclick = () => quitExam();
 $('pauseQuitBtn').onclick = () => quitExam();
+
+/* ---------- 防作弊：强制全屏 + 切屏检测 ---------- */
+/* 浏览器沙箱拦不住 ⌘+Tab / Alt+Tab，只能「检测 + 处理」。
+   策略（2026-12-03 定）：点开始测试自动进全屏；切标签 / 切窗口 / 退出全屏 各算一次；
+   前 3 次弹警告并停表，第 4 次自动交卷；次数写入成绩卡与导出 CSV。 */
+const SWITCH_LIMIT = 3;        // 允许的切屏次数，第 SWITCH_LIMIT+1 次自动交卷
+let switchCount = 0;           // 本次测试累计切屏次数
+let switchAway = false;        // 已记过一次「离开」，回到页面后才允许再记（防 blur + visibilitychange 重复计数）
+let cheatAlerting = false;     // 切屏警告遮罩显示中：禁止作答、禁止键盘
+let fsGuardUntil = 0;          // 静默窗口：自己进出全屏、confirm 弹窗引起的 blur 不算切屏
+
+function examRunning(){
+  return !!session && !$('examOverlay').classList.contains('hidden') && !paused;
+}
+function locked(){ return paused || cheatAlerting; }
+/* confirm 弹窗在某些浏览器会触发 window blur → 用静默窗口避开误判 */
+function confirmBox(msg){
+  const back = fsGuardUntil;
+  fsGuardUntil = Date.now() + 2500;
+  try{ return confirm(msg); }catch(e){ return false; }
+  finally{ fsGuardUntil = Math.max(back, Date.now() + 800); }
+}
+function ensureFullscreen(){
+  fsGuardUntil = Date.now() + 1200;
+  const el = document.documentElement;
+  if (document.fullscreenElement || !el.requestFullscreen) return;
+  try{
+    const p = el.requestFullscreen({navigationUI:'hide'});
+    if (p && p.catch) p.catch(()=>{});
+  }catch(e){}
+}
+function exitFullscreen(){
+  fsGuardUntil = Date.now() + 1200;
+  try{
+    if (document.fullscreenElement && document.exitFullscreen){
+      const p = document.exitFullscreen();
+      if (p && p.catch) p.catch(()=>{});
+    }
+  }catch(e){}
+}
+function renderCheatCard(reason){
+  const last = switchCount >= SWITCH_LIMIT;   // 已是最后一次警告
+  $('cheatIcon').textContent = last ? '🚨' : '⚠️';
+  $('cheatTitle').textContent = last ? '最后一次警告' : '检测到切屏';
+  $('cheatMeta').innerHTML =
+    `<div class="cheat-count">第 ${switchCount} 次 / 上限 ${SWITCH_LIMIT} 次</div>` +
+    `原因：${esc(reason)}<br>` +
+    (last ? '再切屏 1 次即<b>自动交卷</b>' : `再切屏 <b>${SWITCH_LIMIT - switchCount}</b> 次将<b>自动交卷</b>`);
+  $('cheatTip').innerHTML = '切屏次数会记入本次成绩，并随成绩单与 CSV 一并导出。<br>点下方按钮回到答题，本题计时从暂停处继续。';
+}
+/* 记一次切屏：停表 + 存当前作答 → 警告（第 4 次直接交卷） */
+function noteSwitch(reason){
+  if (!examRunning() || switchAway) return;
+  if (Date.now() < fsGuardUntil) return;
+  switchAway = true;
+  switchCount++;
+  saveAnswer();
+  pauseLeft = Number(timeLeft) || 0;
+  stopTimer();
+  if (switchCount > SWITCH_LIMIT){
+    cheatAlerting = false;
+    switchAway = false;
+    $('cheatMask').classList.add('hidden');
+    session.switchCount = switchCount;
+    finishExam(true);
+    setTimeout(()=>{ alert(`切屏已达 ${SWITCH_LIMIT + 1} 次上限，本次测试已自动交卷。\n切屏次数会显示在成绩卡上。`); }, 60);
+    return;
+  }
+  cheatAlerting = true;
+  renderCheatCard(reason);
+  $('cheatMask').classList.remove('hidden');
+  try{ if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }catch(e){}
+  imeToast(`⚠️ 检测到切屏（第 ${switchCount} 次）`, false);
+}
+/* 回到答题：撤警告、继续全屏、按剩余秒续跑 */
+function backToExam(){
+  if (!cheatAlerting) return;
+  cheatAlerting = false;
+  switchAway = false;
+  $('cheatMask').classList.add('hidden');
+  ensureFullscreen();
+  const left = pauseLeft || 0;
+  pauseLeft = 0;
+  startTimer(left);
+  setTimeout(()=>{ try{ $('inSpell').focus(); }catch(e){} }, 0);
+  imeToast('▶️ 已回到答题', true);
+}
+$('cheatBackBtn').onclick = () => backToExam();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) noteSwitch('切到其他标签页 / 最小化窗口');
+  else switchAway = false;
+});
+window.addEventListener('blur', () => noteSwitch('答题窗口失去焦点'));
+window.addEventListener('focus', () => { switchAway = false; });
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement) return;
+  if (examRunning() && !cheatAlerting && Date.now() >= fsGuardUntil) noteSwitch('退出了全屏');
+  else switchAway = false;
+});
+
 function finishExam(silent){
   stopTimer();
   saveAnswer();
   const unanswered = session.questions.filter(q=>!q.answer || (!q.answer.spelling.trim() && !q.answer.other.trim())).length;
-  if (!silent && unanswered && !confirm(`还有 ${unanswered} 题未作答（将记为错误），确定交卷？`)) return;
+  if (!silent && unanswered && !confirmBox(`还有 ${unanswered} 题未作答（将记为错误），确定交卷？`)) return;
   const gradingItems = gradeSession(session, $('wrongRule').value);
   const endTime = Date.now();
   const startTime = session.startTime || endTime;
   const duration = Math.max(0, Math.round((endTime - startTime)/1000));   // 总用时（秒）
+  session.switchCount = switchCount;
   records.push({
     student: session.student, libName: session.libName, book: recordBook(session),
     startTime, endTime, date: endTime, duration,                            // date 保留兼容旧代码/旧数据
+    switchCount,                                                            // 本次切屏次数（旧记录没有此字段）
     wrongRule: $('wrongRule').value,
     items: gradingItems.map((r,idx)=>{
       const q = session.questions[idx];
@@ -6892,15 +7024,18 @@ function finishExam(silent){
   localStorage.setItem(LS.recs, JSON.stringify(records));
   localStorage.removeItem(LS.pending); // 测试完成，清除暂停快照
   paused = false; pauseLeft = 0;
+  cheatAlerting = false; switchAway = false;
   $('pauseMask').classList.add('hidden');
+  $('cheatMask').classList.add('hidden');
   $('examOverlay').classList.add('hidden');
+  exitFullscreen();
   // 交卷后自动跳到「③ 结果与错词」页（grading 用 {items} 结构供结果页渲染）
   grading = { items: gradingItems };
   switchTab('result');
 }
-$('directSubmitBtn').onclick = () => { if (paused) return; finishExam(false); };
+$('directSubmitBtn').onclick = () => { if (locked()) return; finishExam(false); };
 $('submitBtn').onclick = () => {
-  if (paused) return;                 // 暂停中不响应
+  if (locked()) return;              // 暂停 / 切屏警告中不响应
   if (fbPending){ // 已看过最后一题反馈 → 直接查看成绩
     fbPending = false;
     finishExam(true);
@@ -6984,6 +7119,11 @@ function renderLastResult(){
     ? recTimes(g.rec)
     : { start: st, end: Date.now(), dur: Math.max(0, Math.round((Date.now()-st)/1000)) };
   const dur = tm.dur;
+  // 切屏次数：历史记录读记录里的（旧记录没有该字段 → 显示「—」），刚交卷读本次计数
+  const swc = isRec
+    ? (typeof g.rec.switchCount === 'number' ? g.rec.switchCount : null)
+    : switchCount;
+  const swTxt = (swc === null) ? '<b>—</b>' : (swc ? `<b class="bad">${swc} 次</b>` : '<b class="ok">0 次</b>');
 
   let html = `<div class="card">
     <h2>本次测试成绩 ${isRec?'（历史记录）':'（刚刚完成）'}</h2>
@@ -7000,6 +7140,7 @@ function renderLastResult(){
       <span>🟢 开始 <b>${fmtDT(tm.start)}</b></span>
       <span>🔴 结束 <b>${fmtDT(tm.end)}</b></span>
       <span>⏱ 总用时 <b class="gold-text">${fmtDur(tm.dur)}</b></span>
+      <span>🖥 切屏 ${swTxt}</span>
     </div>
     <details class="res-fold" id="resFold">
       <summary>
@@ -7042,7 +7183,7 @@ function renderLastResult(){
   if (wrongItems.length){
     $('retestWrongBtn').onclick = () => startRetestWrong(wrongItems, lbBook);
   }
-  $('exportBtn').onclick = () => exportCSV(items, lb, tm);
+  $('exportBtn').onclick = () => exportCSV(items, lb, tm, swc);
   if ($('redoBtn')) $('redoBtn').onclick = () => { grading = null; switchTab('test'); };
 }
 
@@ -7050,13 +7191,14 @@ function renderLastResult(){
    book：错词所属的内置词库名（可选），用于把重测产生的记录归回同一本词库的汇总错词本 */
 function startRetestWrong(wrongItems, book){
   if (!wrongItems || !wrongItems.length) return;
+  ensureFullscreen();   // 重测同样进全屏（本函数由按钮点击同步触发，手势仍在）
   const bk = (book && BUILTIN_RAW[book]) ? book : '';
   const hintMode = $('hintMode').value;
   const matchMode = $('matchMode').value;
   const timeLimit = parseInt($('timeLimit').value, 10) || 0;
   const extEnabled = !!$('extToggle').checked;
   const entries = wrongItems.map(it=>it.q.entry).filter(e=>e && e.word);
-  if (!entries.length){ alert('没有可重测的单词。'); return; }
+  if (!entries.length){ exitFullscreen(); alert('没有可重测的单词。'); return; }
   const qs = wrongItems.map(it=>{
     const src = it.q;
     const oldExts = (src.exts || []).map(e=>({label:e.label, word:e.word}));
@@ -7465,13 +7607,14 @@ function exportAllLibsCSV(){
   downloadCSV(`全部词库_${stamp()}.csv`, rows);
 }
 
-function exportCSV(items, lb, tm){
+function exportCSV(items, lb, tm, swc){
   // tm：{start,end,dur}；未传时用当前 session 兜底
   if (!tm){
     const end = Date.now(), start = (session && session.startTime) || end;
     tm = { start, end, dur: Math.round((end-start)/1000) };
   }
-  const rows = [['开始时间','结束时间','总用时(秒)','词库','单词','字母数','提示','提问词性','提问释义','拔高释义','学生拼写','拼写正确','其余词性释义(标准)','其余词性释义(学生)','扩展词(正确)','扩展词(学生)','每题全对','是否错词']];
+  const sw = (typeof swc === 'number') ? swc : 0;
+  const rows = [['开始时间','结束时间','总用时(秒)','切屏次数','词库','单词','字母数','提示','提问词性','提问释义','拔高释义','学生拼写','拼写正确','其余词性释义(标准)','其余词性释义(学生)','扩展词(正确)','扩展词(学生)','每题全对','是否错词']];
   (items||[]).forEach((it,idx)=>{
     const q = it.q;
     const std = it.g.senseResults.length
@@ -7480,7 +7623,7 @@ function exportCSV(items, lb, tm){
     const stu = (q.answer&&q.answer.other)||'';
     const extStd = (q.exts||[]).map(e=>e.word).join('; ');
     const extStu = ((q.answer&&q.answer.exts)||[]).join('; ');
-    rows.push([fmtDT(tm.start), fmtDT(tm.end), tm.dur, lb, q.entry.word, countLetters(q.entry.word), q.hint,
+    rows.push([fmtDT(tm.start), fmtDT(tm.end), tm.dur, sw, lb, q.entry.word, countLetters(q.entry.word), q.hint,
       q.asked.pos, q.asked.meaning, advOf(q.entry.word, q.entry.adv) || '—', (q.answer&&q.answer.spelling)||'', it.g.spellingOk?'对':'错',
       std, stu, extStd, extStu, it.isWrong?'否':'是', it.isWrong?'错词':'正确']);
   });
@@ -7527,11 +7670,11 @@ function sensesCellHTML(it, sep){
 }
 /* 导出全部错词 CSV（按测试次数逐条列出） */
 function exportWrongCSV(){
-  const rows = [['测试序号','开始时间','结束时间','总用时(秒)','词库','单词','词性释义（基础）','拔高释义','错误详情']];
+  const rows = [['测试序号','开始时间','结束时间','总用时(秒)','切屏次数','词库','单词','词性释义（基础）','拔高释义','错误详情']];
   records.forEach((r,idx)=>{
     const t = recTimes(r);
     (r.items||[]).filter(i=>i.wrong).forEach(w=>{
-      rows.push([`第 ${idx+1} 次`, fmtDT(t.start), fmtDT(t.end), t.dur, r.libName||'', w.word, sensesText(w, '；'), advOf(w.word, w.entryAdv) || '—', buildErrorDetail(w) || '—']);
+      rows.push([`第 ${idx+1} 次`, fmtDT(t.start), fmtDT(t.end), t.dur, (typeof r.switchCount==='number'?r.switchCount:'—'), r.libName||'', w.word, sensesText(w, '；'), advOf(w.word, w.entryAdv) || '—', buildErrorDetail(w) || '—']);
     });
   });
   downloadCSV(`错词本_全部_${new Date().toISOString().slice(0,10)}.csv`, rows);
@@ -7540,11 +7683,11 @@ function exportWrongCSV(){
 function exportWrongCSVOnce(recIdx){
   const r = records[recIdx];
   if (!r) return;
-  const rows = [['测试序号','开始时间','结束时间','总用时(秒)','词库','单词','词性释义（基础）','拔高释义','错误详情']];
+  const rows = [['测试序号','开始时间','结束时间','总用时(秒)','切屏次数','词库','单词','词性释义（基础）','拔高释义','错误详情']];
   const t = recTimes(r);
   const stamp = fmtDT(t.start).replace(/[-: ]/g,'');
   (r.items||[]).filter(i=>i.wrong).forEach(w=>{
-    rows.push([`第 ${recIdx+1} 次`, fmtDT(t.start), fmtDT(t.end), t.dur, r.libName||'', w.word, sensesText(w, '；'), advOf(w.word, w.entryAdv) || '—', buildErrorDetail(w) || '—']);
+    rows.push([`第 ${recIdx+1} 次`, fmtDT(t.start), fmtDT(t.end), t.dur, (typeof r.switchCount==='number'?r.switchCount:'—'), r.libName||'', w.word, sensesText(w, '；'), advOf(w.word, w.entryAdv) || '—', buildErrorDetail(w) || '—']);
   });
   downloadCSV(`错词本_第${recIdx+1}次测试_${stamp}.csv`, rows);
 }
@@ -7569,6 +7712,7 @@ function toHalfWidth(s){
   // 核心 1：空格补全——字母键自动填入第一个待填空位，退格清除最后一个已填空位。
   // 同时由于按键被拦截、由页面手动填入，输入法收不到按键，候选联想不会出现。
   sp.addEventListener('keydown', e => {
+    if (locked()) return;                            // 暂停 / 切屏警告中不接受字母与退格
     if (e.ctrlKey || e.metaKey || e.altKey) return; // 保留复制等组合键
     if (e.key && e.key.length === 1 && /[a-zA-Z]/.test(e.key)){
       e.preventDefault();
@@ -7646,7 +7790,7 @@ function toHalfWidth(s){
 // - 最后一题（任意模式）：回车直接提交/查看成绩，不再聚焦释义框（修复所有场景回车无法提交）
 function otherInputVisible(){ return $('inOther').offsetParent !== null; }
 $('inSpell').addEventListener('keydown', e=>{
-  if (paused) return;                                     // 暂停中屏蔽键盘
+  if (locked()) return;                                    // 暂停 / 切屏警告中屏蔽键盘
   if (e.key==='Enter'){
     e.preventDefault();
     if (fbPending){ $('nextBtn').click(); return; }      // 反馈中：回车即「继续」/「查看成绩」
@@ -7660,7 +7804,7 @@ $('inSpell').addEventListener('keydown', e=>{
 });
 // 扩展词输入框回车：依次跳到下一个扩展词 → 最后一个进释义框/下一题
 $('extWrap').addEventListener('keydown', e=>{
-  if (paused) return;                                     // 暂停中屏蔽键盘
+  if (locked()) return;                                    // 暂停 / 切屏警告中屏蔽键盘
   const inp = e.target;
   if (!inp || !inp.classList || !inp.classList.contains('ext-input') || e.key!=='Enter') return;
   e.preventDefault();
@@ -7672,7 +7816,7 @@ $('extWrap').addEventListener('keydown', e=>{
   else $('nextBtn').click();                               // 无释义框 → 下一题
 });
 $('inOther').addEventListener('keydown', e=>{
-  if (paused) return;                                     // 暂停中屏蔽键盘
+  if (locked()) return;                                    // 暂停 / 切屏警告中屏蔽键盘
   // 普通回车（非 Shift）：直接跳转下一题/交卷（反馈中由 nextBtn 内部继续处理）
   if (e.key==='Enter' && !e.shiftKey){
     e.preventDefault();
