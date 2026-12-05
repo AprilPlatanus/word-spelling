@@ -719,7 +719,7 @@ footer code{color:var(--gold2)}
 </main>
 
 <footer>
-  📌 <b>使用流程</b>：① 在「① 词库」页选词库——内置词库挑一本、填起止序号后点「载入词库」，或自建词库点「使用」→ ② 在「② 测试」页设置抽词数与答题规则、点「开始测试」→ ③ 全屏答题（切屏 / 退出全屏会被记录并停表，累计 4 次自动交卷）→ ④ 交卷后自动批改并跳到结果页，错词按测试次数归入错词本，同时按内置词库分类汇总（如「初中词汇错词本」，按错误次数排列，可整本重测或导出）；成绩卡和错词本每次记录都有「🔁 重测本次错词」，点一下只重考那次的错词，开考前会先弹出一个<b>重测设置</b>面板，可临时调整每题限时、拼写提示策略、判错标准等再开始（调整会同步回测试页），也可一键导出 CSV。<br>
+  📌 <b>使用流程</b>：① 在「① 词库」页选词库——内置词库挑一本、填起止序号后点「载入词库」，或自建词库点「使用」→ ② 在「② 测试」页设置抽词数与答题规则、点「开始测试」→ ③ 全屏答题（切屏 / 退出全屏会被记录并停表，累计 4 次自动交卷）→ ④ 交卷后自动批改并跳到结果页，错词按测试次数归入错词本，同时按内置词库分类汇总（如「初中词汇错词本」，按错误次数排列，组头显示该本词库<b>已测过的序号范围与测试次数</b>，可整本重测或导出）；成绩卡和错词本每次记录都有「🔁 重测本次错词」，点一下只重考那次的错词，开考前会先弹出一个<b>重测设置</b>面板，可临时调整每题限时、拼写提示策略、判错标准等再开始（调整会同步回测试页），也可一键导出 CSV。<br>
   💾 所有数据保存在 <code>本机浏览器 localStorage</code>，不会上传；换浏览器或清除浏览器数据会丢失，请定期导出 CSV 备份。
 </footer>
 
@@ -6633,7 +6633,7 @@ $('startBtn').onclick = async () => {
     const info = updateRangeInfo(false);
     const entries = getRangeEntries(info.name, info.from, info.to);
     if (!entries.length){ exitFullscreen(); alert('所选范围没有单词，请检查起始/结束序号。'); return; }
-    lib = {name: `${info.name} 第${info.from}–${info.to}词`, entries, book: info.name};
+    lib = {name: `${info.name} 第${info.from}–${info.to}词`, entries, book: info.name, from: info.from, to: info.to};
   } else {
     const i = parseInt($('selLib').value,10);
     if (isNaN(i) || !libraries[i]){ exitFullscreen(); alert('还没有可用的自建词库。请到「① 词库」页粘贴导入单词表，或直接使用内置词库。'); switchTab('lib'); return; }
@@ -6654,6 +6654,8 @@ $('startBtn').onclick = async () => {
   session.student = '';
   session.libName = lib.name;
   session.book = lib.book || '';   // 内置词库名（自建词库为空），用于错词按书汇总
+  session.rangeFrom = lib.from || 0;   // 本次测试的内置词库序号范围（自建词库为 0），用于错词本显示「测过的范围」
+  session.rangeTo = lib.to || 0;
   session.limit = timeLimit;         // 每题限时（秒），0 = 不限时
   session.showAll = $('senseShow').value === 'all'; // 全部显示词性释义（只考拼写）
   session.wrongRule = $('wrongRule').value;         // 判错标准
@@ -6883,6 +6885,7 @@ function pauseExam(){
   stopTimer();
   const snap = {
     student: session.student, libName: session.libName, book: session.book || '',
+    rangeFrom: session.rangeFrom || 0, rangeTo: session.rangeTo || 0,
     limit: session.limit, showAll: !!session.showAll, wrongRule: session.wrongRule || $('wrongRule').value,
     matchMode: session.matchMode, hintMode: session.hintMode,
     startTime: session.startTime, idx: session.idx, left: pauseLeft,
@@ -6923,6 +6926,7 @@ function restoreProgress(){
     if (!snap.questions || !snap.questions.length) return false;
     session = {
       student: snap.student || '', libName: snap.libName, book: snap.book || '',
+      rangeFrom: Number(snap.rangeFrom) || 0, rangeTo: Number(snap.rangeTo) || 0,
       limit: snap.limit, showAll: !!snap.showAll, wrongRule: snap.wrongRule || 'spelling',
       matchMode: snap.matchMode, hintMode: snap.hintMode,
       startTime: snap.startTime, idx: snap.idx,
@@ -7068,6 +7072,7 @@ function finishExam(silent){
   session.switchCount = switchCount;
   records.push({
     student: session.student, libName: session.libName, book: recordBook(session),
+    rangeFrom: session.rangeFrom || 0, rangeTo: session.rangeTo || 0,   // 内置词库本次测试的序号范围（重测 / 自建词库为 0）
     startTime, endTime, date: endTime, duration,                            // date 保留兼容旧代码/旧数据
     switchCount,                                                            // 本次切屏次数（旧记录没有此字段）
     wrongRule: $('wrongRule').value,
@@ -7430,13 +7435,76 @@ function fmtShortDT(ts){
   const s = fmtDT(ts);
   return s.length >= 16 ? s.slice(5, 16) : s;   // 2026-11-28 15:32:10 → 11-28 15:32
 }
+/* 内置词库「单词 → 序号（1 起）」反查表，用于旧记录没有范围信息时按已考单词推断 */
+const _bookSeqCache = {};
+function bookSeqMap(book){
+  if (_bookSeqCache[book]) return _bookSeqCache[book];
+  const map = {};
+  getBookEntries(book).forEach((e, i) => {
+    const k = String(e.word || '').trim().toLowerCase();
+    if (k && map[k] === undefined) map[k] = i + 1;
+  });
+  _bookSeqCache[book] = map;
+  return map;
+}
+/* 取某条记录测试过的序号范围：
+   ① 新记录直接读 rangeFrom / rangeTo（开考时写入，最准）
+   ② 旧记录没有这两个字段 → 用该记录考过的单词在书中的最大 / 最小编号推断（exact=false，显示时加「约」）
+   ③ 自建词库或推断不出来 → null */
+function recRange(rec, book){
+  if (!rec) return null;
+  if (/错词重测/.test(String(rec.libName || ''))) return null;   // 错词重测不代表正常测试范围，不计入
+  const f = Number(rec.rangeFrom), t = Number(rec.rangeTo);
+  if (f > 0 && t >= f) return { from: f, to: t, exact: true };
+  if (!book || !BUILTIN_RAW[book]) return null;
+  const map = bookSeqMap(book);
+  let lo = 0, hi = 0;
+  (rec.items || []).forEach(it => {
+    const n = map[String(it.word || '').trim().toLowerCase()];
+    if (!n) return;
+    if (!lo || n < lo) lo = n;
+    if (n > hi) hi = n;
+  });
+  return (lo && hi) ? { from: lo, to: hi, exact: false } : null;
+}
+/* 合并区间（相邻或重叠的都并成一段），保持升序 */
+function mergeRanges(list){
+  const arr = list.filter(r => r && r.from > 0 && r.to >= r.from)
+                  .map(r => ({ from: r.from, to: r.to, exact: !!r.exact }))
+                  .sort((a, b) => a.from - b.from);
+  const out = [];
+  arr.forEach(r => {
+    const last = out[out.length - 1];
+    if (last && r.from <= last.to + 1){
+      last.to = Math.max(last.to, r.to);
+      last.exact = last.exact && r.exact;
+    } else out.push({ from: r.from, to: r.to, exact: r.exact });
+  });
+  // 合并后若某段被一条精确区间完全覆盖，仍算精确（避免旧记录的推断把整段变成「约」）
+  const exacts = arr.filter(r => r.exact);
+  out.forEach(o => {
+    if (!o.exact && exacts.some(e => e.from <= o.from && e.to >= o.to)) o.exact = true;
+  });
+  return out;
+}
+/* 区间文案：「第 1–100、201–300 词」，超过 3 段折叠；推断出来的段前面加「约」 */
+function fmtRangeText(merged){
+  if (!merged || !merged.length) return '';
+  const seg = r => (r.exact ? '' : '约 ') + (r.from === r.to ? `第 ${r.from} 词` : `第 ${r.from}–${r.to} 词`);
+  const head = merged.slice(0, 3).map(seg).join('、');
+  return (merged.length > 3 ? `${head} 等 ${merged.length} 段` : head);
+}
+/* 范围覆盖的单词数（合并后累加，1–100 即 100 词） */
+function rangeWordCount(merged){
+  return (merged || []).reduce((s, r) => s + (r.to - r.from + 1), 0);
+}
 /* 汇总：一本词库一个分组，单词按「错误次数 → 最近错误时间 → 字母序」排序 */
 function summarizeWrongByBook(){
   const norm = w => String(w || '').trim().toLowerCase();
   const pools = {};                 // key → { key, title, runs, wrongRuns, words: {...} }
   const order = [];
   const getPool = (key, title) => {
-    if (!pools[key]){ pools[key] = { key, title, runs: 0, wrongRuns: 0, map: {} }; order.push(key); }
+    if (!pools[key]){ pools[key] = { key, title, runs: 0, wrongRuns: 0, map: {}, ranges: [] }; order.push(key); }
     return pools[key];
   };
   records.forEach(rec => {
@@ -7444,6 +7512,8 @@ function summarizeWrongByBook(){
     const key = book || '__other__';
     const pool = getPool(key, book || '自建词库 / 未归类');
     pool.runs += 1;
+    const rg = recRange(rec, book);       // 本次测试过的序号范围（自建词库为 null）
+    if (rg) pool.ranges.push(rg);
     let hasWrong = false;
     const t = recTimes(rec);
     (rec.items || []).forEach(it => {
@@ -7470,9 +7540,13 @@ function summarizeWrongByBook(){
     if (!words.length) return;
     words.sort((a, b) => (b.count - a.count) || (b.lastAt - a.lastAt) || a.word.localeCompare(b.word));
     const total = words.reduce((s, w) => s + w.count, 0);
+    const merged = mergeRanges(pool.ranges);
     out.push({
       key, title: pool.title, words, total,
       runs: pool.runs, wrongRuns: pool.wrongRuns,
+      ranges: merged, rangeWords: rangeWordCount(merged),
+      rangeApprox: merged.some(r => !r.exact),   // 含旧记录推断出的范围
+      rangeRuns: pool.ranges.length,             // 有范围信息的测试次数
       lastAt: words.reduce((s, w) => Math.max(s, w.lastAt || 0), 0)
     });
   });
@@ -7499,12 +7573,17 @@ function renderWrongBookByBook(){
   groups.forEach(g => {
     const max = g.words[0] ? g.words[0].count : 1;
     const top = g.words[0] || { word: '', count: 0 };
+    const rt = fmtRangeText(g.ranges);
+    const rangeLine = g.ranges.length
+      ? `<span class="wt-time">🗂 已测范围：<b>${rt}</b> · 覆盖 <b class="gold-text">${g.rangeWords}</b> 个序号</span>`
+      : '';
     html += `<details class="wrun wbook" data-book="${esc(g.key)}">
       <summary>
         <span class="wt-title">
           <span class="wt-main"><i class="wt-arrow">▶</i><b class="gold-text">${esc(g.title)}错词本</b>
-            <span class="muted">· 错词 <b class="bad">${g.words.length}</b> 个 · 累计错误 <b class="bad">${g.total}</b> 次 · 涉及 <b>${g.wrongRuns}</b>/${g.runs} 次测试</span>
+            <span class="muted">· 错词 <b class="bad">${g.words.length}</b> 个 · 累计错误 <b class="bad">${g.total}</b> 次 · 测试 <b>${g.runs}</b> 次（<b>${g.wrongRuns}</b> 次有错）</span>
           </span>
+          ${rangeLine}
           <span class="wt-time">📊 错得最多：<b>${esc(top.word)}</b>（<b class="gold-text">${top.count}</b> 次） · 最近错误 <b>${g.lastAt ? fmtDT(g.lastAt) : '—'}</b></span>
         </span>
         <span class="wt-acts">
